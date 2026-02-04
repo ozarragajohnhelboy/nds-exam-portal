@@ -1,17 +1,11 @@
 const path = require('path');
 const dotenv = require('dotenv');
 
-// 1. IMPROVED: Use __dirname for rock-solid path resolution
+// 1. LOAD ENVIRONMENT VARIABLES FIRST
 const envFile = process.env.NODE_ENV === 'production' ? '.env.production' : '.env';
-const result = dotenv.config({ 
+dotenv.config({ 
   path: path.resolve(__dirname, envFile) 
 });
-
-if (result.error) {
-  console.error(`❌ Could not load ${envFile}:`, result.error);
-} else {
-  console.log(`✅ Loaded environment from: ${envFile}`);
-}
 
 const express = require('express');
 const cors = require('cors');
@@ -20,47 +14,26 @@ const helmet = require('helmet');
 
 // 2. VALIDATION
 const validateEnv = require('./utils/validateEnv');
-validateEnv(); // If this fails here, check the spelling in .env.production!
+validateEnv(); 
 
-// 3. IMPROVED: Better to import the config from knexfile for production SSL/Pool support
+// 3. DATABASE INITIALIZATION
 const knexConfig = require('./knexfile')[process.env.NODE_ENV || 'development'];
 const knex = require('knex')(knexConfig);
 
-// 4. WORKER: Ensure it's required AFTER dotenv
+// 4. WORKER INITIALIZATION
 require('./workers/submissionWorker');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// --- Import Routers ---
-const authRoutes = require('./routes/auth');
-const adminRoutes = require('./routes/admin');
-const candidateRoutes = require('./routes/candidate');
-const interviewerRoutes = require('./routes/interviewer');
-const imageUploadRoutes = require('./routes/upload');
+// --- 5. GLOBAL MIDDLEWARE (Must be BEFORE routes) ---
 
-// --- Routes Mounting ---
-app.use('/api/auth', authRoutes(knex));
-app.use('/api/admin', adminRoutes(knex));
-app.use('/api/candidate', candidateRoutes(knex));
-app.use('/api/interviewer', interviewerRoutes(knex));
-app.use('/api/upload', imageUploadRoutes())
+// Essential for fixing "Cannot destructure property 'email' of 'req.body'"
+app.use(express.json()); 
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
-
-// Global Error Handler
-app.use((err, req, res, next) => {
-  console.error(err.stack);
-  if (res.headersSent) {
-    return next(err);
-  }
-  res.status(500).json({ error: 'Internal Server Error' });
-});
-
-// Make the uploads folder publicly accessible
-app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
-
-
-// 5. HELMET: Add your GCP Public IP to connect-src
+// Security Headers
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -70,7 +43,7 @@ app.use(
         "connect-src": [
           "'self'", 
           "http://localhost:5000", 
-          "http://35.247.174.51", // Your Public IP
+          "http://35.247.174.51", 
           "https://cdnjs.cloudflare.com"
         ],
         "worker-src": ["'self'", "blob:"],
@@ -81,8 +54,44 @@ app.use(
   })
 );
 
-// --- Server Start ---
-// Using '0.0.0.0' allows the app to accept connections from outside the local machine (important for Nginx)
+// CORS Configuration
+app.use(cors({
+  origin: process.env.FRONTEND_URL,
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+}));
+
+// --- 6. ROUTE MOUNTING ---
+
+const authRoutes = require('./routes/auth');
+const adminRoutes = require('./routes/admin');
+const candidateRoutes = require('./routes/candidate');
+const interviewerRoutes = require('./routes/interviewer');
+const imageUploadRoutes = require('./routes/upload');
+
+app.use('/api/auth', authRoutes(knex));
+app.use('/api/admin', adminRoutes(knex));
+app.use('/api/candidate', candidateRoutes(knex));
+app.use('/api/interviewer', interviewerRoutes(knex));
+app.use('/api/upload', imageUploadRoutes());
+
+// Static Files
+app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+
+// --- 7. ERROR HANDLING (Must be AFTER routes) ---
+
+app.use((err, req, res, next) => {
+  console.error('💥 Server Error:', err.stack);
+  if (res.headersSent) {
+    return next(err);
+  }
+  res.status(500).json({ 
+    error: process.env.NODE_ENV === 'production' ? 'Internal Server Error' : err.message 
+  });
+});
+
+// --- 8. SERVER START ---
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 API Server is firing on all cylinders!`);
     console.log(`📡 Listening on port: ${PORT}`);

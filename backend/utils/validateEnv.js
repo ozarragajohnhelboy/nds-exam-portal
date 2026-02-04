@@ -1,4 +1,5 @@
-const requiredEnv = [
+const validateEnv = () => {
+  const essentials = [
     'PORT',
     'DATABASE_URL',
     'JWT_SECRET',
@@ -6,28 +7,17 @@ const requiredEnv = [
     'REFRESH_TOKEN_SECRET',
     'RESET_TOKEN_SECRET',
     'REDIS_SERVER_HOST'
-];
+  ];
 
-function validateEnv() {
-    const missing = requiredEnv.filter(key => !process.env.NODE_ENV[key]);
+  const missing = essentials.filter((key) => !process.env[key]);
 
-    if (missing.length > 0) {
-        console.error('❌ FATAL ERROR: Missing essential environment variables:');
-        console.error(missing.join(', '));
-        process.exit(1); // Stop the server immediately
-    }
-
-    // Check if secrets are too short (Production Security Check)
-    if (process.env.NODE_ENV === 'production') {
-        const secrets = ['JWT_SECRET', 'ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET', 'RESET_TOKEN_SECRET'];
-        secrets.forEach(key => {
-            if (process.env.NODE_ENV[key].length < 32) {
-                console.warn(`⚠️  WARNING: ${key} is too short for production. Use at least 32 characters.`);
-            }
-        });
-    }
-
-    console.log('✅ Environment variables validated.');
-}
+  if (missing.length > 0) {
+    console.error('❌ FATAL ERROR: Missing essential environment variables:');
+    console.error(missing.join(', '));
+    // Log the keys that ARE present to help debug
+    console.log('Available keys:', Object.keys(process.env).filter(k => !k.startsWith('npm_')));
+    process.exit(1);
+  }
+};
 
 module.exports = validateEnv;

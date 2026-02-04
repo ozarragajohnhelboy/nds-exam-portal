@@ -22,8 +22,8 @@ const { runCodeInDocker } = require('../services/codeRunnerService');
 
 // 2. CONNECTION FIX: Double check the spelling of REDIST (with a T) in your .env.production
 const connection = { 
-    host: process.env.REDIST_SERVER_HOST || process.env.REDIS_SERVER_HOST, 
-    port: parseInt(process.env.REDIST_SERVER_PORT || process.env.REDIS_SERVER_PORT) || 6379,
+    host: process.env.REDIS_SERVER_HOST, 
+    port: parseInt(process.env.REDIS_SERVER_PORT) || 6379,
     // Redis on GCP Memorystore often requires a longer timeout
     connectTimeout: 30000 
 };

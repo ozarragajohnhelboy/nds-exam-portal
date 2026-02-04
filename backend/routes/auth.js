@@ -26,14 +26,14 @@ module.exports = (knex) => {
             // Generate Access Token (Short lived)
             const accessToken = jwt.sign(
                 { id: user.id, email: user.email, name: user.name, role: user.role },
-                process.env.NODE_ENV.ACCESS_TOKEN_SECRET,
+                process.env.ACCESS_TOKEN_SECRET,
                 { expiresIn: '15m' }
             );
 
             // Generate Refresh Token (Long lived)
             const refreshToken = jwt.sign(
                 { id: user.id },
-                process.env.NODE_ENV.REFRESH_TOKEN_SECRET,
+                process.env.REFRESH_TOKEN_SECRET,
                 { expiresIn: '7d' }
             );
 
@@ -71,7 +71,7 @@ module.exports = (knex) => {
         if (!refreshToken) return res.status(401).json({ error: "Session expired" });
 
         try {
-            const decoded = jwt.verify(refreshToken, process.env.NODE_ENV.REFRESH_TOKEN_SECRET);
+            const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
             const user = await knex('users').where({ id: decoded.id }).first();
 
             if (!user || user.deleted_at) return res.status(403).json({ error: "Invalid session" });
@@ -79,14 +79,14 @@ module.exports = (knex) => {
             // 1. Generate new Access Token
             const newAccessToken = jwt.sign(
                 { id: user.id, email: user.email, name: user.name, role: user.role },
-                process.env.NODE_ENV.ACCESS_TOKEN_SECRET,
+                process.env.ACCESS_TOKEN_SECRET,
                 { expiresIn: '15m' }
             );
 
             // 2. OPTIONAL BUT RECOMMENDED: Refresh Token Rotation
             const newRefreshToken = jwt.sign(
                 { id: user.id },
-                process.env.NODE_ENV.REFRESH_TOKEN_SECRET,
+                process.env.REFRESH_TOKEN_SECRET,
                 { expiresIn: '7d' }
             );
 
@@ -118,7 +118,7 @@ module.exports = (knex) => {
 
         try {
             // 1. Verify token
-            const decoded = jwt.verify(token, process.env.NODE_ENV.RESET_TOKEN_SECRET);
+            const decoded = jwt.verify(token, process.env.RESET_TOKEN_SECRET);
 
             // 2. Hash new password
             const hashedPassword = await bcrypt.hash(password, 10);
@@ -161,7 +161,7 @@ module.exports = (knex) => {
                 // Generate a reset token (JWT expiring in 1 hour)
                 const resetToken = jwt.sign(
                     { id: user.id },
-                    process.env.NODE_ENV.RESET_TOKEN_SECRET,
+                    process.env.RESET_TOKEN_SECRET,
                     { expiresIn: '1h' }
                 );
 

@@ -8,7 +8,6 @@ dotenv.config({ path: path.resolve(__dirname, '../', envFile) });
 const os = require('os');
 const { Worker } = require('bullmq');
 const fs = require('fs');
-const path = require('path');
 const { runCodeInDocker } = require('../services/codeRunnerService');
 
 const connection = { 

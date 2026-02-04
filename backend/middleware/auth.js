@@ -17,7 +17,7 @@ const authorize = (roles = []) => {
     }
 
     try {
-      const decoded = jwt.verify(token, process.env.NODE_ENV.ACCESS_TOKEN_SECRET);
+      const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
       
       // FIX 3: Ensure decoded user exists and check roles
       if (!decoded) {

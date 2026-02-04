@@ -32,7 +32,7 @@ validateEnv();
 // Initialize Knex
 const knex = require('knex')({
   client: 'pg',
-  connection: process.env.NODE_ENV.DATABASE_URL,
+  connection: process.env.DATABASE_URL,
   pool: {
     min: 2,
     max: 10,
@@ -43,7 +43,7 @@ const knex = require('knex')({
 require('./workers/submissionWorker');
 
 const app = express();
-const PORT = process.env.NODE_ENV.PORT;
+const PORT = process.env.PORT;
 
 // --- Security Middleware (CSP Fix) ---
 app.use(
@@ -71,7 +71,7 @@ app.use(
 
 // --- Existing Middleware ---
 app.use(cors({
-  origin: process.env.NODE_ENV.FRONTEND_URL,
+  origin: process.env.FRONTEND_URL,
   credentials: true,
   allowedHeaders: ['Content-Type', 'Authorization'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']

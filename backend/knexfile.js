@@ -5,14 +5,14 @@ module.exports = {
 
   development: {
     client: 'pg',
-    connection: process.env.NODE_ENV.DATABASE_URL,
+    connection: process.env.DATABASE_URL,
     migrations: { directory: './migrations' },
     seeds: { directory: './seeds' } // for initial data seeding
   },
 
   staging: {
     client: 'pg',
-    connection: process.env.NODE_ENV.DATABASE_URL,
+    connection: process.env.DATABASE_URL,
     pool: {
       min: 2,
       max: 10
@@ -25,11 +25,11 @@ module.exports = {
  production: {
     client: 'pg', // Ensure you are using 'pg'
     connection: {
-      host: process.env.NODE_ENV.POSTGRES_IP,
+      host: process.env.POSTGRES_IP,
       port: 5432,
-      user: process.env.NODE_ENV.POSTGRES_USER,
-      password: process.env.NODE_ENV.POSTGRES_PASSWORD, // Raw password here
-      database: process.env.NODE_ENV.POSTGRES_DB,
+      user: process.env.POSTGRES_USER,
+      password: process.env.POSTGRES_PASSWORD, // Raw password here
+      database: process.env.POSTGRES_DB,
       ssl: {
         rejectUnauthorized: false // Often required for GCP managed databases
       }

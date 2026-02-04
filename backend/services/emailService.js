@@ -1,11 +1,11 @@
 const nodemailer = require('nodemailer');
 
 const transporter = nodemailer.createTransport({
-  host: process.env.NODE_ENV.EMAIL_HOST,
-  port: process.env.NODE_ENV.EMAIL_PORT,
+  host: process.env.EMAIL_HOST,
+  port: process.env.EMAIL_PORT,
   auth: {
-    user: process.env.NODE_ENV.EMAIL_USER,
-    pass: process.env.NODE_ENV.EMAIL_PASS,
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
   },
 });
 
@@ -17,7 +17,7 @@ const sendSubmissionConfirmation = async (candidateEmail, candidateName, examTit
   const refId = `NDS-${Math.random().toString(36).toUpperCase().substring(7)}`;
 
   const mailOptions = {
-    from: `"NDS Recruitment" <${process.env.NODE_ENV.EMAIL_USER}>`,
+    from: `"NDS Recruitment" <${process.env.EMAIL_USER}>`,
     to: candidateEmail,
     subject: `Receipt: ${examTitle} Submission Confirmed`,
     html: `
@@ -87,7 +87,7 @@ const sendSubmissionConfirmation = async (candidateEmail, candidateName, examTit
  * Sends reset password email
  */
 const sendResetEmail = async (userEmail, userName, resetToken) => {
-  const resetUrl = `${process.env.NODE_ENV.FRONTEND_URL}/reset-password?token=${resetToken}`;
+  const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
 
   const htmlContent = `
     <div style="background-color: #f3f2f1; padding: 40px 20px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #323130;">
@@ -136,7 +136,7 @@ const sendResetEmail = async (userEmail, userName, resetToken) => {
     `;
 
   return transporter.sendMail({
-    from: `"NDS Manila Talent Hub" <${process.env.NODE_ENV.EMAIL_USER}>`,
+    from: `"NDS Manila Talent Hub" <${process.env.EMAIL_USER}>`,
     to: userEmail,
     subject: "Reset your account password",
     html: htmlContent,

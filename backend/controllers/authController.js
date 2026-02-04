@@ -8,7 +8,7 @@ const refresh = async (req, res) => {
 
   try {
     // 1. Verify the refresh token
-    const decoded = jwt.verify(refreshToken, process.env.NODE_ENV.REFRESH_TOKEN_SECRET);
+    const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
 
     // 2. Check user in Database via Knex
     // .where({ id: decoded.id }).first() returns a single object or undefined
@@ -24,7 +24,7 @@ const refresh = async (req, res) => {
     // 3. Generate new short-lived Access Token
     const accessToken = jwt.sign(
       { id: user.id, role: user.role },
-      process.env.NODE_ENV.ACCESS_TOKEN_SECRET,
+      process.env.ACCESS_TOKEN_SECRET,
       { expiresIn: '15m' }
     );
 

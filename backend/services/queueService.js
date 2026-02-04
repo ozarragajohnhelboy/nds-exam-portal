@@ -1,8 +1,8 @@
 const { Queue } = require('bullmq');
-const connection = { host: process.env.REDIS_SERVER_HOST, port: process.env.REDIS_SERVER_PORT };
+const redisConnection = require('../config/redis');
 
 const submissionQueue = new Queue('code-exec', {
-    connection,
+    connection: redisConnection,
     defaultJobOptions: {
         removeOnComplete: { count: 100 },
         removeOnFail: { count: 500 },

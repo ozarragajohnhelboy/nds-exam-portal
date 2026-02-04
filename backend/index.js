@@ -17,7 +17,14 @@ const validateEnv = require('./utils/validateEnv');
 validateEnv(); 
 
 // 3. DATABASE INITIALIZATION
-const knexConfig = require('./knexfile')[process.env.NODE_ENV || 'development'];
+// Point to the config subfolder
+const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
+const allConfigs = require(knexConfigPath);
+
+// Select the environment config
+const knexConfig = allConfigs[process.env.NODE_ENV || 'development'];
+
+// Initialize Knex
 const knex = require('knex')(knexConfig);
 
 // 4. WORKER INITIALIZATION

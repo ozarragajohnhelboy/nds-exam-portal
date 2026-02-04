@@ -1,11 +1,20 @@
-require('dotenv').config();
+const path = require('path');
+const dotenv = require('dotenv');
+
+// ROUTING: Tell dotenv which file to load based on the environment
+const envFile = process.env.NODE_ENV === 'production' ? '.env.production' : '.env';
+dotenv.config({ path: path.resolve(__dirname, '../', envFile) });
+
 const os = require('os');
 const { Worker } = require('bullmq');
 const fs = require('fs');
 const path = require('path');
 const { runCodeInDocker } = require('../services/codeRunnerService');
 
-const connection = { host: process.env.NODE_ENV.REDIST_SERVER_HOST, port: process.env.NODE_ENV.REDIST_SERVER_PORT};
+const connection = { 
+    host: process.env.REDIST_SERVER_HOST, 
+    port: parseInt(process.env.REDIST_SERVER_PORT) || 6379 
+};
 
 const worker = new Worker('code-exec', async (job) => {
     console.log(`🚀 WORKER STARTED: Processing job ${job.id}`);

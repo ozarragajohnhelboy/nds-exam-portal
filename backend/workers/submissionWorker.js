@@ -1,4 +1,4 @@
-require('dotenv').config({ path: '../.env.production' });
+require('dotenv').config();
 const os = require('os');
 const { Worker } = require('bullmq');
 const fs = require('fs');

@@ -1,8 +1,27 @@
-require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet'); // 1. Import helmet
+
+const path = require('path');
+const dotenv = require('dotenv');
+
+// 1. Determine which file name to use
+const envFile = process.env.NODE_ENV === 'production' 
+  ? '.env.production' 
+  : '.env';
+
+// 2. Load the specific file using an absolute path
+const result = dotenv.config({ 
+  path: path.resolve(process.cwd(), envFile) 
+});
+
+if (result.error) {
+  console.error(`❌ Could not load ${envFile}:`, result.error);
+} else {
+  console.log(`✅ Loaded environment from: ${envFile}`);
+}
+
 
 const validateEnv = require('./utils/validateEnv');
 

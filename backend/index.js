@@ -32,6 +32,34 @@ require('./workers/submissionWorker');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// --- Import Routers ---
+const authRoutes = require('./routes/auth');
+const adminRoutes = require('./routes/admin');
+const candidateRoutes = require('./routes/candidate');
+const interviewerRoutes = require('./routes/interviewer');
+const imageUploadRoutes = require('./routes/upload');
+
+// --- Routes Mounting ---
+app.use('/api/auth', authRoutes(knex));
+app.use('/api/admin', adminRoutes(knex));
+app.use('/api/candidate', candidateRoutes(knex));
+app.use('/api/interviewer', interviewerRoutes(knex));
+app.use('/api/upload', imageUploadRoutes())
+
+
+// Global Error Handler
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  if (res.headersSent) {
+    return next(err);
+  }
+  res.status(500).json({ error: 'Internal Server Error' });
+});
+
+// Make the uploads folder publicly accessible
+app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+
+
 // 5. HELMET: Add your GCP Public IP to connect-src
 app.use(
   helmet({

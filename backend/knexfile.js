@@ -7,7 +7,7 @@ module.exports = {
 
   development: {
     client: 'pg',
-    connection: process.env.DATABASE_URL || 'postgresql://admin:password@db:5432/exam_db',
+    connection: process.env.DATABASE_URL,
     migrations: { directory: './migrations' },
     seeds: { directory: './seeds' } // for initial data seeding
   },

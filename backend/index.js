@@ -43,7 +43,6 @@ const knex = require('knex')({
 require('./workers/submissionWorker');
 
 const app = express();
-const path = require('path');
 const PORT = process.env.NODE_ENV.PORT;
 
 // --- Security Middleware (CSP Fix) ---

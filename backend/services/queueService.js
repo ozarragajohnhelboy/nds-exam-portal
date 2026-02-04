@@ -1,5 +1,5 @@
 const { Queue } = require('bullmq');
-const connection = { host: '127.0.0.1', port: 6379 };
+const connection = { host: process.env.REDIS_SERVER_HOST, port: process.env.REDIS_SERVER_PORT };
 
 const submissionQueue = new Queue('code-exec', {
     connection,

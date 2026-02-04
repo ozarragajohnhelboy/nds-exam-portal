@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { runCodeInDocker } = require('../services/codeRunnerService');
 
-const connection = { host: process.env.REDIST_SERVER_HOST, port: process.env.REDIST_SERVER_PORT};
+const connection = { host: process.env.NODE_ENV.REDIST_SERVER_HOST, port: process.env.NODE_ENV.REDIST_SERVER_PORT};
 
 const worker = new Worker('code-exec', async (job) => {
     console.log(`🚀 WORKER STARTED: Processing job ${job.id}`);

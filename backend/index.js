@@ -4,7 +4,6 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet'); // 1. Import helmet
 
-require('dotenv').config();
 const validateEnv = require('./utils/validateEnv');
 
 // Run validation BEFORE anything else
@@ -14,7 +13,7 @@ validateEnv();
 // Initialize Knex
 const knex = require('knex')({
   client: 'pg',
-  connection: process.env.DATABASE_URL,
+  connection: process.env.NODE_ENV.DATABASE_URL,
   pool: {
     min: 2,
     max: 10,
@@ -26,7 +25,7 @@ require('./workers/submissionWorker');
 
 const app = express();
 const path = require('path');
-const PORT = process.env.PORT;
+const PORT = process.env.NODE_ENV.PORT;
 
 // --- Security Middleware (CSP Fix) ---
 app.use(
@@ -54,7 +53,7 @@ app.use(
 
 // --- Existing Middleware ---
 app.use(cors({
-  origin: process.env.FRONTEND_URL,
+  origin: process.env.NODE_ENV.FRONTEND_URL,
   credentials: true,
   allowedHeaders: ['Content-Type', 'Authorization'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']

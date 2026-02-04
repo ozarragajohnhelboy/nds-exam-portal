@@ -32,9 +32,9 @@ app.use('/auth', authRouter(mockKnex));
 
 describe('Auth Router Unit Tests', () => {
     // Setup Environment Variables for testing
-    process.env.ACCESS_TOKEN_SECRET = 'access_secret';
-    process.env.REFRESH_TOKEN_SECRET = 'refresh_secret';
-    process.env.RESET_TOKEN_SECRET = 'reset_secret';
+    process.env.NODE_ENV.ACCESS_TOKEN_SECRET = 'access_secret';
+    process.env.NODE_ENV.REFRESH_TOKEN_SECRET = 'refresh_secret';
+    process.env.NODE_ENV.RESET_TOKEN_SECRET = 'reset_secret';
 
     afterEach(() => {
         jest.clearAllMocks();

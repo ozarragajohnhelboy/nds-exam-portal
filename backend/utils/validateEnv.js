@@ -9,7 +9,7 @@ const requiredEnv = [
 ];
 
 function validateEnv() {
-    const missing = requiredEnv.filter(key => !process.env[key]);
+    const missing = requiredEnv.filter(key => !process.env.NODE_ENV[key]);
 
     if (missing.length > 0) {
         console.error('❌ FATAL ERROR: Missing essential environment variables:');
@@ -21,7 +21,7 @@ function validateEnv() {
     if (process.env.NODE_ENV === 'production') {
         const secrets = ['JWT_SECRET', 'ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET', 'RESET_TOKEN_SECRET'];
         secrets.forEach(key => {
-            if (process.env[key].length < 32) {
+            if (process.env.NODE_ENV[key].length < 32) {
                 console.warn(`⚠️  WARNING: ${key} is too short for production. Use at least 32 characters.`);
             }
         });

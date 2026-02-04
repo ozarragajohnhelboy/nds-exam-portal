@@ -52,3 +52,11 @@ app.use(
     },
   })
 );
+
+// --- Server Start ---
+// Using '0.0.0.0' allows the app to accept connections from outside the local machine (important for Nginx)
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 API Server is firing on all cylinders!`);
+    console.log(`📡 Listening on port: ${PORT}`);
+    console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+});

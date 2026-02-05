@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Lock, ShieldCheck, Loader2, AlertCircle } from 'lucide-react';
+import { Lock, ShieldCheck, Loader2, AlertCircle, XCircle } from 'lucide-react';
 import api from '../api/axios';
 
 const ResetPassword = () => {
@@ -9,12 +9,25 @@ const ResetPassword = () => {
     const [status, setStatus] = useState('idle'); // idle, loading, success, error
     const [message, setMessage] = useState('');
 
-    const query = new URLSearchParams(useLocation().search);
-    const token = query.get('token');
+    // Use URLSearchParams to extract the token from the query string (?token=...)
+    const location = useLocation();
     const navigate = useNavigate();
+    const query = new URLSearchParams(location.search);
+    const token = query.get('token');
+
+    // Security check: If no token exists, block access immediately
+    useEffect(() => {
+        if (!token) {
+            setStatus('error');
+            setMessage("No authorization token detected. Please use the link provided in your email.");
+        }
+    }, [token]);
 
     const handleReset = async (e) => {
         e.preventDefault();
+        
+        if (!token) return; // Guard clause
+
         if (password !== confirmPassword) {
             setStatus('error');
             return setMessage("Passwords do not match.");
@@ -36,6 +49,20 @@ const ResetPassword = () => {
         }
     };
 
+    // If there is no token and we haven't submitted yet, show an "Invalid Link" state
+    if (!token && status !== 'loading') {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-nds-navy px-4">
+                <div className="max-w-md w-full text-center space-y-6">
+                    <XCircle className="text-red-500 mx-auto" size={60} />
+                    <h2 className="text-white text-xl font-black uppercase tracking-tighter">Access Denied</h2>
+                    <p className="text-nds-steel text-sm leading-relaxed">{message}</p>
+                    <button onClick={() => navigate('/login')} className="text-white text-[10px] font-bold uppercase tracking-widest border-b border-nds-steel pb-1">Return to Login</button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen flex items-center justify-center bg-nds-navy px-4 font-sans">
             <div className="max-w-md w-full flex flex-col items-center">
@@ -45,7 +72,7 @@ const ResetPassword = () => {
                 </div>
 
                 <h2 className="text-2xl font-black text-white text-center mb-1 uppercase tracking-tighter">
-                    Update Credentials
+                    Account Recovery
                 </h2>
                 <p className="text-nds-steel text-[10px] font-bold uppercase tracking-[0.3em] mb-10 text-center">
                     Security Protocol: Token Authorized
@@ -53,7 +80,7 @@ const ResetPassword = () => {
 
                 {status === 'success' ? (
                     <div className="w-full bg-green-500/10 border-l-4 border-green-500 p-6 text-center animate-fadeIn">
-                        <p className="text-green-500 font-black uppercase tracking-widest text-xs mb-2">Protocol Complete</p>
+                        <p className="text-green-500 font-black uppercase tracking-widest text-xs mb-2">Reset Successful</p>
                         <p className="text-white text-sm opacity-80">Your password has been updated. Redirecting to login...</p>
                     </div>
                 ) : (
@@ -66,7 +93,7 @@ const ResetPassword = () => {
                         )}
 
                         <div className="space-y-1">
-                            <label className="text-[10px] font-black text-nds-silver uppercase tracking-widest ml-1">New Secret</label>
+                            <label className="text-[10px] font-black text-nds-silver uppercase tracking-widest ml-1">New Password</label>
                             <div className="relative">
                                 <Lock className="absolute left-3 top-3 text-slate-400" size={18} />
                                 <input 
@@ -81,7 +108,7 @@ const ResetPassword = () => {
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-[10px] font-black text-nds-silver uppercase tracking-widest ml-1">Verify Secret</label>
+                            <label className="text-[10px] font-black text-nds-silver uppercase tracking-widest ml-1">Retype Password</label>
                             <div className="relative">
                                 <Lock className="absolute left-3 top-3 text-slate-400" size={18} />
                                 <input 
@@ -98,9 +125,9 @@ const ResetPassword = () => {
                         <button 
                             type="submit" 
                             disabled={status === 'loading'}
-                            className="w-full bg-white text-nds-navy py-4 rounded font-black uppercase tracking-[0.2em] hover:bg-nds-steel hover:text-white transition-all flex items-center justify-center gap-2"
+                            className="w-full bg-white text-nds-navy py-4 rounded font-black uppercase tracking-[0.2em] hover:bg-nds-steel hover:text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                         >
-                            {status === 'loading' ? <Loader2 className="animate-spin" /> : 'Override Password'}
+                            {status === 'loading' ? <Loader2 className="animate-spin" /> : 'Reset Password'}
                         </button>
                     </form>
                 )}

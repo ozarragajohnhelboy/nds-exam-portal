@@ -166,22 +166,36 @@ module.exports = (knex) => {
             if (!question) return res.status(404).json({ error: "Question not found" });
 
             let isCorrect = false;
-            let expectedForInternalLog = "REDACTED";
+            const expectedForInternalLog = "REDACTED";
 
             if (question.type === 'MULTIPLE_CHOICE' || question.type === 'MCQ') {
-                // 1. Parse options (handle stringified JSON or native JSONB)
+                // 1. Parse options
                 const options = typeof question.options === 'string'
                     ? JSON.parse(question.options)
                     : question.options;
 
-                // 2. Find the option marked as correct
-                const correctOption = options.find(opt => opt.is_correct === true);
+                // 2. Identify ALL correct option texts
+                const correctOptionTexts = options
+                    .filter(opt => opt.is_correct === true)
+                    .map(opt => String(opt.text).trim());
 
-                if (correctOption) {
-                    isCorrect = String(answer).trim() === String(correctOption.text).trim();
-                }
+                // 3. Normalize the submitted answer into an array
+                // (Handles if frontend sends ["A", "B"] or just "A")
+                const submittedAnswers = Array.isArray(answer)
+                    ? answer.map(a => String(a).trim())
+                    : (answer ? [String(answer).trim()] : []);
+
+                // STRICT BINARY SCORING (1 or 0)
+                // 1. Must have the same number of selections as correct answers
+                // 2. Every submitted selection must be in the correct list
+                // 3. Submitted list cannot be empty unless the correct list is also empty
+                const hasSameCount = submittedAnswers.length === correctOptionTexts.length;
+                const allMatch = submittedAnswers.every(val => correctOptionTexts.includes(val));
+
+                isCorrect = hasSameCount && allMatch && (correctOptionTexts.length > 0 || submittedAnswers.length === 0);
+
             } else {
-                // 3. Fallback for IDENTIFICATION or other types
+                // 5. Fallback for IDENTIFICATION
                 isCorrect = String(answer).trim().toLowerCase() === String(question.correct_answer).trim().toLowerCase();
             }
 
@@ -189,15 +203,15 @@ module.exports = (knex) => {
                 total: 1,
                 passed: isCorrect ? 1 : 0,
                 details: [{
-                    name: question.type === 'MULTIPLE_CHOICE' ? "Option Selection Match" : "Final Solution Match",
+                    name: (question.type === 'MULTIPLE_CHOICE' || question.type === 'MCQ')
+                        ? "Multi-Option Selection Match"
+                        : "Final Solution Match",
                     input: "Submitted Answer",
                     expected: expectedForInternalLog,
                     actual: answer,
                     passed: isCorrect
-                }]
-                ,
+                }],
                 status: "completed"
-
             });
         } catch (error) {
             console.error('Validation Error:', error);
@@ -209,12 +223,11 @@ module.exports = (knex) => {
     router.post('/exams/:id/submit', authorize(['CANDIDATE']), async (req, res) => {
         const { id: examId } = req.params;
         const userId = req.user.id;
-        // Expecting answers to be an array: [{ question_id: 1, code: '...', is_correct: true }, ...]
         const { answers = [] } = req.body;
 
         try {
             const result = await knex.transaction(async (trx) => {
-                // 1. Update assignment status
+                // 1. Update assignment status to prevent multiple attempts
                 await trx('exam_assignments')
                     .where({ candidate_id: userId, exam_id: examId })
                     .update({
@@ -222,14 +235,18 @@ module.exports = (knex) => {
                         updated_at: trx.fn.now()
                     });
 
+                // 2. Calculate Final Score (1 point per correct question)
+                const finalScore = answers.filter(a => a.is_correct).length;
+                const totalQuestions = answers.length;
+
                 // 3. Create the master submission record
                 const [submission] = await trx('submissions')
                     .insert({
                         exam_id: examId,
                         candidate_id: userId,
                         status: 'SUBMITTED',
-                        score: answers ? answers.filter(a => a.is_correct).length : 0,
-                        total_questions: answers ? answers.length : 0,
+                        score: finalScore,
+                        total_questions: totalQuestions,
                         review_status: 'PENDING',
                         created_at: trx.fn.now()
                     })
@@ -239,17 +256,26 @@ module.exports = (knex) => {
 
                 // 4. Record details for every single question
                 if (answers && answers.length > 0) {
-                    const answerRecords = answers.map(ans => ({
-                        submission_id: submissionId,
-                        question_id: ans.question_id,
-                        submitted_code: ans.answer,
-                        is_correct: ans.is_correct,
-                        points_earned: ans.is_correct ? 1 : 0,
-                        execution_stats: ans.raw
-                    }));
+                    const answerRecords = answers.map(ans => {
+                        // Normalize the answer value: 
+                        // If it's an array (MCQ), stringify it for storage.
+                        const storedAnswer = Array.isArray(ans.answer)
+                            ? JSON.stringify(ans.answer)
+                            : ans.answer;
+
+                        return {
+                            submission_id: submissionId,
+                            question_id: ans.question_id,
+                            submitted_code: storedAnswer, // Use normalized string
+                            is_correct: ans.is_correct,
+                            points_earned: ans.is_correct ? 1 : 0,
+                            execution_stats: typeof ans.raw === 'object' ? JSON.stringify(ans.raw) : ans.raw
+                        };
+                    });
+
                     await trx('submission_answers').insert(answerRecords);
                 } else {
-                    console.warn(`Submission ${submission.id} received with 0 answers.`);
+                    console.warn(`Submission ${submissionId} received with 0 answers.`);
                 }
 
                 // 5. Return summary for the UI

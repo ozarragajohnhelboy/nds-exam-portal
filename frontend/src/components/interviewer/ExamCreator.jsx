@@ -9,6 +9,8 @@ export default function ExamCreator({ questionBank, onSuccess }) {
     const [searchTerm, setSearchTerm] = useState('');
     const [loading, setLoading] = useState(false);
     const [editingExam, setEditingExam] = useState(null);
+    const [duration, setDuration] = useState(60);
+    const [description, setDescription] = useState('');
 
     // --- State for Template List ---
     const [exams, setExams] = useState([]);
@@ -31,6 +33,8 @@ export default function ExamCreator({ questionBank, onSuccess }) {
     useEffect(() => {
         if (editingExam) {
             setTitle(editingExam.title);
+            setDescription(editingExam.description || '');
+            setDuration(editingExam.duration || 60);
             setSelectedIds(editingExam.questions.map(q => q.id));
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -42,7 +46,7 @@ export default function ExamCreator({ questionBank, onSuccess }) {
         q.type.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    const filteredTemplates = exams.filter(e => 
+    const filteredTemplates = exams.filter(e =>
         e.title.toLowerCase().includes(templateSearch.toLowerCase())
     );
 
@@ -53,13 +57,22 @@ export default function ExamCreator({ questionBank, onSuccess }) {
     };
 
     const handleSaveExam = async () => {
-        if (!title || selectedIds.length === 0) return alert("Missing title or questions.");
+        if (!title || selectedIds.length === 0 || !duration) return alert("Missing title, questions, or duration.");
         setLoading(true);
+
+        setLoading(true);
+        const payload = {
+            title,
+            description,
+            duration: parseInt(duration),
+            question_ids: selectedIds
+        };
+
         try {
             if (editingExam?.id) {
-                await api.put(`/interviewer/exams/${editingExam.id}`, { title, question_ids: selectedIds });
+                await api.put(`/interviewer/exams/${editingExam.id}`, payload);
             } else {
-                await api.post('/interviewer/exams', { title, question_ids: selectedIds });
+                await api.post('/interviewer/exams', payload);
             }
             handleCancel();
             fetchExams();
@@ -84,6 +97,8 @@ export default function ExamCreator({ questionBank, onSuccess }) {
     const handleCancel = () => {
         setEditingExam(null);
         setTitle('');
+        setDescription('');
+        setDuration(60); // Reset duration to 60
         setSelectedIds([]);
     };
 
@@ -130,12 +145,40 @@ export default function ExamCreator({ questionBank, onSuccess }) {
                         <h3 className="font-bold text-lg text-gray-800">{editingExam ? "Edit Template" : "Exam Details"}</h3>
                         {editingExam && <button onClick={handleCancel} className="text-xs font-bold text-red-500 underline">CANCEL</button>}
                     </div>
-                    <input
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder="Exam Title..."
-                        className="w-full p-3 border rounded-lg mb-6 outline-none focus:ring-2 focus:ring-blue-500"
-                    />
+                    <div className="space-y-4 mb-6">
+                        <div>
+                            <label className="text-[10px] font-bold text-gray-400 uppercase ml-1">Exam Title</label>
+                            <input
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                placeholder="e.g. Data Analyst Assessment"
+                                className="w-full p-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                            />
+                        </div>
+                        <div>
+                            <label className="text-[10px] font-bold text-gray-400 uppercase ml-1">Description</label>
+                            <textarea
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                placeholder="Briefly describe the purpose of this exam..."
+                                rows="3"
+                                className="w-full p-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white resize-none"
+                            />
+                        </div>
+                        <div>
+                            <label className="text-[10px] font-bold text-gray-400 uppercase ml-1">Duration (Minutes)</label>
+                            <div className="relative">
+                                <Clock className="absolute left-3 top-3 text-gray-400" size={18} />
+                                <input
+                                    type="number"
+                                    min="1"
+                                    value={duration}
+                                    onChange={(e) => setDuration(e.target.value)}
+                                    className="w-full pl-10 pr-3 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                                />
+                            </div>
+                        </div>
+                    </div>
                     <div className="space-y-2 mb-6 max-h-[200px] overflow-y-auto">
                         {selectedIds.map((id, idx) => {
                             const q = questionBank.find(qb => qb.id === id);
@@ -166,7 +209,7 @@ export default function ExamCreator({ questionBank, onSuccess }) {
                         </h3>
                         <p className="text-sm text-gray-500">View or modify your existing exam structures.</p>
                     </div>
-                    
+
                     <div className="relative w-full md:w-72">
                         <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
                         <input
@@ -191,13 +234,13 @@ export default function ExamCreator({ questionBank, onSuccess }) {
                                     </div>
                                 </div>
                                 <div className="flex gap-1">
-                                    <button 
+                                    <button
                                         onClick={() => setEditingExam(exam)}
                                         className="p-2 bg-gray-50 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
                                     >
                                         <Edit3 size={16} />
                                     </button>
-                                    <button 
+                                    <button
                                         onClick={() => handleDelete(exam.id)}
                                         className="p-2 bg-gray-50 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
                                     >
@@ -205,7 +248,7 @@ export default function ExamCreator({ questionBank, onSuccess }) {
                                     </button>
                                 </div>
                             </div>
-                            
+
                             <div className="text-[11px] text-gray-500 bg-gray-50 p-2 rounded-lg">
                                 <strong>Questions:</strong> {exam.questions?.length || 0} items
                             </div>

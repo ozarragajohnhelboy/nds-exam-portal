@@ -19,18 +19,37 @@ module.exports = (knex) => {
 
   // Create new question
   router.post('/questions', authorize(['INTERVIEWER']), async (req, res) => {
-    const { title, content, starter_code, test_cases, difficulty, type } = req.body;
+    const {
+      title,
+      content,
+      starter_code,
+      test_cases,
+      difficulty,
+      type,
+      language,      // Added for CODING
+      options,       // Added for MCQ
+      correct_answer // Added for IDENTIFICATION
+    } = req.body;
+
     try {
       const [id] = await knex('questions').insert({
         title,
         content,
         starter_code,
-        test_cases: JSON.stringify(test_cases),
-        difficulty,
-        type: type || 'CODING'
+        // Ensure JSON fields are stringified if they aren't already
+        test_cases: test_cases ? JSON.stringify(test_cases) : null,
+        options: options ? JSON.stringify(options) : null,
+        correct_answer: correct_answer || null,
+        language: language || (type === 'CODING' ? 'javascript' : null),
+        difficulty: difficulty || 'MEDIUM',
+        type: type || 'CODING',
+        created_at: knex.fn.now(),
+        updated_at: knex.fn.now()
       }).returning('id');
+
       res.status(201).json({ id, message: "Question created successfully" });
     } catch (err) {
+      console.error("Question Creation Error:", err);
       res.status(500).json({ error: err.message });
     }
   });
@@ -38,24 +57,51 @@ module.exports = (knex) => {
   // Update question
   router.put('/questions/:id', authorize(['INTERVIEWER']), async (req, res) => {
     const { id } = req.params;
-    const { title, content, starter_code, test_cases, difficulty, type } = req.body;
+    const {
+      title,
+      content,
+      starter_code,
+      test_cases,
+      difficulty,
+      type,
+      language,
+      options,
+      correct_answer
+    } = req.body;
+
     try {
+      const updateData = {
+        title,
+        content,
+        starter_code,
+        difficulty,
+        type,
+        language,
+        correct_answer,
+        updated_at: knex.fn.now()
+      };
+
+      // Handle JSON fields: Only stringify if they are present in the payload
+      if (test_cases !== undefined) {
+        updateData.test_cases = JSON.stringify(test_cases);
+      }
+
+      if (options !== undefined) {
+        updateData.options = JSON.stringify(options);
+      }
+
       const updatedCount = await knex('questions')
         .where({ id })
-        .update({
-          title,
-          content,
-          starter_code,
-          test_cases: JSON.stringify(test_cases),
-          difficulty,
-          type,
-          updated_at: knex.fn.now()
-        });
+        .update(updateData);
 
-      if (updatedCount === 0) return res.status(404).json({ error: "Question not found" });
+      if (updatedCount === 0) {
+        return res.status(404).json({ error: "Question not found" });
+      }
+
       res.json({ message: "Question updated successfully" });
     } catch (err) {
-      res.status(500).json({ error: "Failed to update question" });
+      console.error("Update Error:", err);
+      res.status(500).json({ error: "Failed to update question: " + err.message });
     }
   });
 
@@ -106,11 +152,13 @@ module.exports = (knex) => {
   });
 
   router.post('/exams', authorize(['INTERVIEWER']), async (req, res) => {
-    const { title, question_ids } = req.body;
+    const { title, question_ids, duration, description } = req.body;
     try {
       await knex.transaction(async (trx) => {
         const [idObj] = await trx('exams').insert({
           title,
+          duration,
+          description,
           created_by: req.user.id,
           created_at: knex.fn.now()
         }).returning('id');
@@ -121,6 +169,51 @@ module.exports = (knex) => {
       res.status(201).json({ message: "Exam created successfully" });
     } catch (err) {
       res.status(500).json({ error: "Failed to create exam" });
+    }
+  });
+
+  router.put('/exams/:id', authorize(['INTERVIEWER']), async (req, res) => {
+    const { id } = req.params;
+    const { title, question_ids, duration, description } = req.body;
+
+    try {
+      await knex.transaction(async (trx) => {
+        // 1. Update the main Exam details
+        const updatedRows = await trx('exams')
+          .where({ id })
+          .update({
+            title,
+            duration,
+            description,
+            updated_at: knex.fn.now()
+          });
+
+        if (updatedRows === 0) {
+          throw new Error('EXAM_NOT_FOUND');
+        }
+
+        // 2. Clear existing question associations
+        await trx('exam_questions').where({ exam_id: id }).del();
+
+        // 3. Insert the new set of question associations
+        if (question_ids && question_ids.length > 0) {
+          const rows = question_ids.map(qId => ({
+            exam_id: id,
+            question_id: qId
+          }));
+          await trx('exam_questions').insert(rows);
+        }
+      });
+
+      res.json({ message: "Exam updated successfully" });
+    } catch (err) {
+      console.error("Update Error:", err);
+
+      if (err.message === 'EXAM_NOT_FOUND') {
+        return res.status(404).json({ error: "Exam template not found" });
+      }
+
+      res.status(500).json({ error: "Failed to update exam" });
     }
   });
 

@@ -15,33 +15,58 @@ loader.config({
 // --- Sub-Renderers for Different Question Types ---
 
 const MultipleChoiceRenderer = ({ question, value, onChange }) => {
+    // 1. Determine if this question supports multiple answers
+    const correctAnswersCount = question.options?.filter(opt => opt.is_correct === true).length || 0;
+    const isMultiSelect = correctAnswersCount > 1;
+
+    // 2. Normalize value: Ensure it's an array for state consistency
+    const selectedValues = Array.isArray(value) ? value : (value ? [value] : []);
+
+    const handleSelect = (optionText) => {
+        if (isMultiSelect) {
+            // Checkbox logic: Toggle the selection
+            if (selectedValues.includes(optionText)) {
+                onChange(selectedValues.filter(v => v !== optionText));
+            } else {
+                onChange([...selectedValues, optionText]);
+            }
+        } else {
+            // Radio logic: Replace selection with a single item
+            onChange([optionText]);
+        }
+    };
+
     return (
         <div className="flex-1 flex flex-col items-center justify-center p-12 bg-gray-50 overflow-y-auto">
             <div className="w-full max-w-2xl space-y-3">
+                {/* Visual Indicator of mode */}
+                <div className="mb-4 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                    <div className={`w-2 h-2 rounded-full ${isMultiSelect ? 'bg-blue-500' : 'bg-amber-500'}`} />
+                    {isMultiSelect ? "Multiple Selections Required" : "Select One Answer"}
+                </div>
+
                 {question.options?.map((option, index) => {
-                    // Extract the text for comparison and rendering
-                    // Handle cases where option might be just a string or an object
                     const optionText = typeof option === 'object' ? option.text : option;
-                    const isSelected = value === optionText;
+                    const isSelected = selectedValues.includes(optionText);
 
                     return (
                         <button
                             key={index}
-                            onClick={() => onChange(optionText)}
+                            onClick={() => handleSelect(optionText)}
                             className={`w-full p-5 text-left border-2 transition-all flex items-center gap-4 group rounded-lg ${isSelected
-                                ? 'border-[#001529] bg-[#001529] text-white'
-                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
+                                    ? 'border-[#001529] bg-[#001529] text-white shadow-lg translate-x-1'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
                                 }`}
                         >
-                            {/* Letter Indicator (A, B, C...) */}
-                            <span className={`w-10 h-10 flex items-center justify-center font-black border-2 transition-colors rounded ${isSelected
-                                ? 'border-white/20 bg-white/10 text-white'
-                                : 'border-slate-100 bg-slate-50 text-slate-400 group-hover:bg-white'
+                            {/* Checkbox vs Radio Shape */}
+                            <span className={`w-10 h-10 flex items-center justify-center font-black border-2 transition-colors ${isMultiSelect ? 'rounded' : 'rounded-full'
+                                } ${isSelected
+                                    ? 'border-white/20 bg-white/10 text-white'
+                                    : 'border-slate-100 bg-slate-50 text-slate-400 group-hover:bg-white'
                                 }`}>
-                                {String.fromCharCode(65 + index)}
+                                {isSelected ? <CheckCircle2 size={16} /> : String.fromCharCode(65 + index)}
                             </span>
 
-                            {/* Option Text - Fixed to render the string property */}
                             <span className="font-bold text-sm tracking-tight flex-1">
                                 {optionText}
                             </span>
@@ -257,7 +282,16 @@ const ExamSession = () => {
                     setCode(savedDraft || qData.starterCode || '// Write solution here');
                 } else {
                     const savedAnswer = localStorage.getItem(`answer_${examId}_${questionId}`);
-                    setAnswer(savedAnswer || "");
+                    if (savedAnswer) {
+                        try {
+                            // Check if it's a JSON array string
+                            setAnswer(JSON.parse(savedAnswer));
+                        } catch {
+                            setAnswer(savedAnswer);
+                        }
+                    } else {
+                        setAnswer(qData.type === 'MULTIPLE_CHOICE' ? [] : "");
+                    }
                 }
 
                 setResults(null);
@@ -318,7 +352,8 @@ const ExamSession = () => {
             localStorage.setItem(`draft_${examId}_${questionId}`, newValue || '');
         } else {
             setAnswer(newValue || '');
-            localStorage.setItem(`answer_${examId}_${questionId}`, newValue || '');
+            const storageValue = Array.isArray(newValue) ? JSON.stringify(newValue) : newValue;
+            localStorage.setItem(`answer_${examId}_${questionId}`, storageValue || '');
         }
         setTimeout(() => setSyncStatus('synced'), 600);
     };
@@ -356,7 +391,7 @@ const ExamSession = () => {
             const payload = {
                 questionId: questionId,
                 language: question.language,
-                ...(isCoding ? { code } : { answer }),
+                ...(isCoding ? { code } : { answer: Array.isArray(answer) ? answer : answer }),
             };
 
             const res = await api.post(endpoint, payload);

@@ -64,7 +64,7 @@ function App() {
             path="/login"
             element={!user ? <Login setUser={setUser} /> : <Navigate to="/" replace />}
           />
-          <Route path="/reset-password/:token" element={<ResetPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
 
           {/* Root Redirect based on Role */}

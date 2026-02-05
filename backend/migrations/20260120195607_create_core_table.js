@@ -38,6 +38,7 @@ exports.up = async function (knex) {
       table.string('correct_answer').nullable();
       table.integer('points').defaultTo(10);
       table.string('difficulty').defaultTo('medium');
+      table.string('language').nullable();
       table.timestamps(true, true);
     })
     .createTable('exam_questions', table => {

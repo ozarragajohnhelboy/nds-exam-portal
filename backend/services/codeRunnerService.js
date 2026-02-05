@@ -107,7 +107,7 @@ async function runCodeInDocker(language, userCode, testCase, tempDir) {
      */
     const dockerCmd = `docker run --rm \
         -v "${absolutePath}:/mnt/code:ro" \
-        --tmpfs /home/sandbox:rw,size=50m \
+        --tmpfs /home/sandbox:rw,size=50m,uid=1000,gid=1000 \
         --net none \
         --memory 256m \
         --cpus 0.5 \

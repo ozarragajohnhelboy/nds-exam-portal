@@ -16,6 +16,7 @@ import Dashboard from './pages/candidate/Dashboard';
 import ExamSession from './pages/candidate/ExamSession';
 import SubmissionSuccess from './pages/candidate/SubmissionSuccess';
 import Unauthorized from './pages/Unauthorized';
+import ResetPassword from './pages/ResetPassword';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -63,7 +64,7 @@ function App() {
             path="/login"
             element={!user ? <Login setUser={setUser} /> : <Navigate to="/" replace />}
           />
-
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
 
           {/* Root Redirect based on Role */}

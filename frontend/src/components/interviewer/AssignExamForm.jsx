@@ -1,29 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
-import { User, Copy, Check, ListChecks, Info, Search, X } from 'lucide-react';
+import { User, Copy, Check, ListChecks, Info, Search, X, PartyPopper, ExternalLink } from 'lucide-react';
 
 export default function AssignExamForm({ onSuccess }) {
     const [exams, setExams] = useState([]);
     const [candidates, setCandidates] = useState([]);
     const [loading, setLoading] = useState(false);
-    // Search States
     const [userSearch, setUserSearch] = useState('');
     const [examSearch, setExamSearch] = useState('');
+    
+    // Success Modal State
+    const [showSuccessModal, setShowSuccessModal] = useState(false);
+    const [assignmentResult, setAssignmentResult] = useState(null);
+    const [copied, setCopied] = useState(false);
 
     const [payload, setPayload] = useState({
         candidate_id: '',
         exam_id: ''
     });
 
-    // Helper to format the date nicely
     const formatDate = (dateString) => {
         if (!dateString) return '';
         const date = new Date(dateString);
-        // Returns "Jan 29, 2026"
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     };
 
-    // Helper to color-code statuses
     const getStatusStyle = (status) => {
         switch (status?.toUpperCase()) {
             case 'COMPLETED': return 'text-green-600 bg-green-50 border-green-100';
@@ -34,7 +35,6 @@ export default function AssignExamForm({ onSuccess }) {
     };
 
     useEffect(() => {
-        // Fetch both exams and candidates on mount
         Promise.all([
             api.get('/interviewer/exams'),
             api.get('/interviewer/candidates')
@@ -44,21 +44,6 @@ export default function AssignExamForm({ onSuccess }) {
         });
     }, []);
 
-    // Clear the selected ID if it's no longer in the filtered list
-    useEffect(() => {
-        if (payload.candidate_id && !filteredCandidates.find(c => c.id === payload.candidate_id)) {
-            setPayload(prev => ({ ...prev, candidate_id: '' }));
-        }
-    }, [userSearch]);
-
-    useEffect(() => {
-        if (payload.exam_id && !filteredExams.find(e => e.id === payload.exam_id)) {
-            setPayload(prev => ({ ...prev, exam_id: '' }));
-        }
-    }, [examSearch]);
-
-
-    // Filter Logic
     const filteredCandidates = candidates.filter(c =>
         c.name.toLowerCase().includes(userSearch.toLowerCase()) ||
         c.email.toLowerCase().includes(userSearch.toLowerCase())
@@ -71,11 +56,19 @@ export default function AssignExamForm({ onSuccess }) {
     const selectedExamData = exams.find(e => e.id === payload.exam_id);
     const selectedCandidate = candidates.find(c => c.id === payload.candidate_id);
 
+    const handleCopy = (text) => {
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+
     const handleAssign = async (e) => {
         e.preventDefault();
         setLoading(true);
         try {
             const res = await api.post('/interviewer/assign', payload);
+            setAssignmentResult(res.data); // Assuming backend returns { access_link, exam_title, candidate_name }
+            setShowSuccessModal(true);
         } catch (err) {
             alert("Error: " + err.message);
         } finally {
@@ -83,172 +76,142 @@ export default function AssignExamForm({ onSuccess }) {
         }
     };
 
+    const closeAndReset = () => {
+        setShowSuccessModal(false);
+        setPayload({ candidate_id: '', exam_id: '' });
+        setUserSearch('');
+        setExamSearch('');
+        if (onSuccess) onSuccess();
+    };
+
     return (
-        <form onSubmit={handleAssign} className="bg-white p-8 rounded-xl border shadow-sm space-y-6">
-            {/* 1. Candidate Search & Select */}
-            <div className="flex flex-col gap-2">
-                <label className="text-xs font-bold text-gray-500 uppercase">1. Candidate</label>
-                {/* 1. RELATIVE CONTAINER */}
-                <div className="relative group shadow-sm">
-                    {/* 2. SEARCH ICON (Left) */}
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Search size={16} className="text-gray-400" />
-                    </div>
-                    {/* 3. THE INPUT (with padding on both sides) */}
-                    <input
-                        type="text"
-                        className="block w-full pl-10 pr-10 py-2 border rounded-t-lg bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none transition-all"
-                        placeholder="Search by name..."
-                        value={userSearch}
-                        onChange={(e) => setUserSearch(e.target.value)}
-                    />
-                    {/* 4. CLEAR BUTTON (Right - only shows if text exists) */}
-                    {userSearch && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setUserSearch('');
-                                setPayload(prev => ({ ...prev, candidate_id: '' }));
-                            }}
-                            className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
-                        >
-                            <div className="p-1 hover:bg-gray-200 rounded-full">
-                                <X size={14} />
-                            </div>
-                        </button>
-                    )}
-                </div>
-                <select
-                    required
-                    size={filteredCandidates.length > 0 ? 4 : 1}
-                    className="w-full p-2 border rounded-b-md bg-white shadow-sm focus:ring-2 focus:ring-blue-500 outline-none overflow-y-auto"
-                    value={payload.candidate_id}
-                    onChange={e => setPayload({ ...payload, candidate_id: e.target.value })}
-                >
-                    {/* This empty option prevents auto-selection of the first real result */}
-                    <option value="" className="hidden">-- Select a candidate --</option>
-                    {filteredCandidates.length === 0 ? (
-                        <option disabled>No candidates found</option>
-                    ) : (
-                        filteredCandidates.map(user => {
-                            // 1. Define 'last' inside the map scope
-                            const last = user.last_assignment;
-
-                            // 2. Return the JSX element
-                            return (
-                                <option key={user.id} value={user.id}>
-                                    {user.name} {`<${user.email}>`}
-                                </option>
-                            );
-                        })
-                    )}
-
-
-                </select>
-                {/* Detail view below the dropdown */}
-                {selectedCandidate?.last_assignment && (
-                    <div className={`mt-2 flex items-center justify-between p-2 rounded border text-[11px] font-medium ${getStatusStyle(selectedCandidate.last_assignment.status)}`}>
-                        <div className="flex items-center gap-2">
-                            <Info size={14} />
-                            <span>Last Assignment: {selectedCandidate.last_assignment.status}</span>
+        <div className="relative">
+            <form onSubmit={handleAssign} className="bg-white p-8 rounded-xl border shadow-sm space-y-6">
+                {/* 1. Candidate Search & Select */}
+                <div className="flex flex-col gap-2">
+                    <label className="text-xs font-bold text-gray-500 uppercase">1. Candidate</label>
+                    <div className="relative group shadow-sm">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Search size={16} className="text-gray-400" />
                         </div>
-                        <span>{formatDate(selectedCandidate.last_assignment.date)}</span>
-                    </div>
-                )}
-            </div>
-
-
-            {/* 2. Exam Search & Select */}
-            <div className="flex flex-col gap-2">
-                <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-1">
-                    <ListChecks size={14} /> 2. Find Exam Template
-                </label>
-                {/* 1. RELATIVE CONTAINER */}
-                <div className="relative group shadow-sm">
-
-                    {/* 2. SEARCH ICON (Left) */}
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Search size={16} className="text-gray-400" />
-                    </div>
-
-                    {/* 3. THE INPUT (with padding on both sides) */}
-                    <input
-                        type="text"
-                        className="block w-full pl-10 pr-10 py-2 border rounded-t-lg bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none transition-all"
-                        placeholder="Search by template name..."
-                        value={examSearch}
-                        onChange={(e) => setExamSearch(e.target.value)}
-                    />
-                    {examSearch && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setExamSearch('');
-                                setPayload(prev => ({ ...prev, exam_id: '' }));
-                            }}
-                            className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
-                        >
-                            <div className="p-1 hover:bg-gray-200 rounded-full">
+                        <input
+                            type="text"
+                            className="block w-full pl-10 pr-10 py-2 border rounded-t-lg bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none transition-all"
+                            placeholder="Search by name..."
+                            value={userSearch}
+                            onChange={(e) => setUserSearch(e.target.value)}
+                        />
+                        {userSearch && (
+                            <button
+                                type="button"
+                                onClick={() => setUserSearch('')}
+                                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                            >
                                 <X size={14} />
+                            </button>
+                        )}
+                    </div>
+                    <select
+                        required
+                        size={filteredCandidates.length > 0 ? 4 : 1}
+                        className="w-full p-2 border rounded-b-md bg-white shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={payload.candidate_id}
+                        onChange={e => setPayload({ ...payload, candidate_id: e.target.value })}
+                    >
+                        <option value="" className="hidden">-- Select a candidate --</option>
+                        {filteredCandidates.map(user => (
+                            <option key={user.id} value={user.id}>
+                                {user.name} ({user.email})
+                            </option>
+                        ))}
+                    </select>
+                    {selectedCandidate?.last_assignment && (
+                        <div className={`mt-2 flex items-center justify-between p-2 rounded border text-[11px] font-medium ${getStatusStyle(selectedCandidate.last_assignment.status)}`}>
+                            <div className="flex items-center gap-2">
+                                <Info size={14} />
+                                <span>Last Assignment: {selectedCandidate.last_assignment.status}</span>
                             </div>
-                        </button>
+                            <span>{formatDate(selectedCandidate.last_assignment.date)}</span>
+                        </div>
                     )}
                 </div>
-                <select
-                    required
-                    size={filteredExams.length > 0 ? 3 : 1}
-                    className="w-full p-2 border rounded-b-md bg-white shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                    value={payload.exam_id}
-                    onChange={e => setPayload({ ...payload, exam_id: e.target.value })}
-                >
 
-                    {/* This empty option prevents auto-selection of the first real result */}
-                    <option value="" className="hidden">-- Select a Exam --</option>
-                    {filteredExams.length === 0 ? (
-                        <option disabled>No templates found</option>
-                    ) : (
-                        filteredExams.map(exam => (
-                            <option key={exam.id} value={exam.id} className="p-2">
+                {/* 2. Exam Search & Select */}
+                <div className="flex flex-col gap-2">
+                    <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-1">
+                        <ListChecks size={14} /> 2. Find Exam Template
+                    </label>
+                    <div className="relative shadow-sm">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Search size={16} className="text-gray-400" />
+                        </div>
+                        <input
+                            type="text"
+                            className="block w-full pl-10 pr-10 py-2 border rounded-t-lg bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            placeholder="Search templates..."
+                            value={examSearch}
+                            onChange={(e) => setExamSearch(e.target.value)}
+                        />
+                    </div>
+                    <select
+                        required
+                        size={filteredExams.length > 0 ? 3 : 1}
+                        className="w-full p-2 border rounded-b-md bg-white shadow-sm outline-none"
+                        value={payload.exam_id}
+                        onChange={e => setPayload({ ...payload, exam_id: e.target.value })}
+                    >
+                        <option value="" className="hidden">-- Select an Exam --</option>
+                        {filteredExams.map(exam => (
+                            <option key={exam.id} value={exam.id}>
                                 {exam.title} ({exam.questions?.length || 0} questions)
                             </option>
-                        ))
-                    )}
-                </select>
-            </div>
+                        ))}
+                    </select>
+                </div>
 
-
-            {/* Question Preview Section */}
-            {
-                selectedExamData && (
+                {selectedExamData && (
                     <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 animate-in fade-in duration-300">
-                        <span className="text-xs font-bold text-blue-700 block mb-2 uppercase">
-                            Questions in "{selectedExamData.title}":
-                        </span>
+                        <span className="text-xs font-bold text-blue-700 block mb-2 uppercase">Preview:</span>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
-                            {/* 2. Check if questions exist and is an array */}
-                            {selectedExamData.questions && selectedExamData.questions.length > 0 ? (
-                                selectedExamData.questions.map((q, i) => (
-                                    <div key={q.id || i} className="text-xs py-1 text-slate-600 truncate flex items-center gap-2">
-                                        <span className="font-bold text-blue-400">{i + 1}.</span>
-                                        {q.title}
-                                        <span className="text-[8px] bg-white px-1 border rounded text-gray-400">
-                                            {q.type}
-                                        </span>
-                                    </div>
-                                ))
-                            ) : (
-                                <p className="text-xs text-slate-400 italic">No questions found in this template.</p>
-                            )}
+                            {selectedExamData.questions?.map((q, i) => (
+                                <div key={q.id || i} className="text-xs py-1 text-slate-600 truncate">
+                                    <span className="font-bold text-blue-400">{i + 1}.</span> {q.title}
+                                </div>
+                            ))}
                         </div>
                     </div>
-                )
-            }
-            <button
-                disabled={loading || !selectedExamData || selectedExamData.questions?.length === 0 || !selectedCandidate}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-            >
-                <Check size={18} /> {loading ? 'Processing...' : 'Confirm Assignment'}
-            </button>
-        </form >
+                )}
+
+                <button
+                    type="submit"
+                    disabled={loading || !selectedExamData || !selectedCandidate}
+                    className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:opacity-50 transition-all"
+                >
+                    <Check size={18} /> {loading ? 'Assigning...' : 'Confirm Assignment'}
+                </button>
+            </form>
+
+            {/* CONFIRMATION MODAL */}
+            {showSuccessModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 text-center animate-in zoom-in-95 duration-300">
+                        <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <PartyPopper size={32} />
+                        </div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-2">Exam Assigned!</h2>
+                        <p className="text-gray-500 text-sm mb-6">
+                            <strong>{selectedCandidate?.name}</strong> has been assigned to take the <strong>{selectedExamData?.title}</strong> exam.
+                        </p>
+
+                        <button
+                            onClick={closeAndReset}
+                            className="w-full bg-slate-800 text-white py-3 rounded-xl font-semibold hover:bg-slate-900 transition-colors"
+                        >
+                            Go to Dashboard
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
     );
 }

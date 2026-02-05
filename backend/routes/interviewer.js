@@ -126,15 +126,36 @@ module.exports = (knex) => {
 
   router.post('/assign', authorize(['INTERVIEWER']), async (req, res) => {
     const { candidate_id, exam_id } = req.body;
+
     try {
-      await knex('submissions').insert({
-        candidate_id,
-        exam_id,
-        status: 'NOT_STARTED',
-        created_at: knex.fn.now()
+
+      // Insert into exam_assignments instead of submissions
+      const [assignment] = await knex('exam_assignments')
+        .insert({
+          candidate_id,
+          exam_id,
+          status: 'NOT STARTED', // Standard status for a fresh assignment
+          created_at: knex.fn.now()
+        })
+        .returning('id'); // Useful if you need to log the ID
+
+      // Fetch details for the frontend confirmation modal
+      const assignmentDetails = await knex('exam_assignments as ea')
+        .join('exams as e', 'ea.exam_id', 'e.id')
+        .join('users as u', 'ea.candidate_id', 'u.id')
+        .where('ea.id', assignment.id)
+        .select('e.title as exam_title', 'u.name as candidate_name')
+        .first();
+
+      // 4. Send back the payload for the React modal
+      res.status(201).json({
+        message: "Exam assigned successfully",
+        exam_title: assignmentDetails.exam_title,
+        candidate_name: assignmentDetails.candidate_name
       });
-      res.status(201).json({ message: "Exam assigned successfully" });
+
     } catch (err) {
+      console.error("Assignment Error:", err);
       res.status(500).json({ error: "Failed to assign exam" });
     }
   });
@@ -229,67 +250,67 @@ module.exports = (knex) => {
     }
   });
 
- router.post('/scorecard', authorize(['INTERVIEWER']), async (req, res) => {
+  router.post('/scorecard', authorize(['INTERVIEWER']), async (req, res) => {
     const { submission_id, ratings, comments } = req.body;
 
     // Validation
     if (!submission_id || !ratings) {
-        return res.status(400).json({ error: "Submission ID and ratings are required." });
+      return res.status(400).json({ error: "Submission ID and ratings are required." });
     }
 
     try {
-        // 1. Fetch Question Types to determine scoring logic
-        // We join submission_answers with questions to know what is CODING vs MCQ
-        const questionData = await knex('submission_answers as sa')
-            .join('questions as q', 'sa.question_id', 'q.id')
-            .where('sa.submission_id', submission_id)
-            .select('q.id', 'q.type');
+      // 1. Fetch Question Types to determine scoring logic
+      // We join submission_answers with questions to know what is CODING vs MCQ
+      const questionData = await knex('submission_answers as sa')
+        .join('questions as q', 'sa.question_id', 'q.id')
+        .where('sa.submission_id', submission_id)
+        .select('q.id', 'q.type');
 
-        let totalCalculatedPoints = 0;
-        const totalQuestions = questionData.length;
+      let totalCalculatedPoints = 0;
+      const totalQuestions = questionData.length;
 
-        // 2. Calculate points based on question type
-        questionData.forEach(q => {
-            const userRating = ratings[q.id]; // The value from the UI (star count or boolean)
+      // 2. Calculate points based on question type
+      questionData.forEach(q => {
+        const userRating = ratings[q.id]; // The value from the UI (star count or boolean)
 
-            if (q.type === 'CODING') {
-                // Convert 5-star scale to percentage of 1 point (e.g., 3 stars = 0.6)
-                const points = (userRating || 0) / 5;
-                totalCalculatedPoints += points;
-            } else {
-                // MCQ or IDENTIFICATION: strictly 1 point for correct, 0 for incorrect
-                // Assumes the UI sends 1/0 or true/false
-                totalCalculatedPoints += userRating ? 1 : 0;
-            }
-        });
-
-        // 3. Update the submission in the database
-        const updated = await knex('submissions')
-            .where({ id: submission_id })
-            .update({
-                interviewer_notes: comments,
-                manual_ratings: JSON.stringify(ratings), // Store raw stars/booleans for UI display
-                manual_score: totalCalculatedPoints.toFixed(2), // The weighted score (e.g., 2.80)
-                status: 'REVIEWED',
-                updated_at: knex.fn.now()
-            });
-
-        if (!updated) {
-            return res.status(404).json({ error: "Submission record not found." });
+        if (q.type === 'CODING') {
+          // Convert 5-star scale to percentage of 1 point (e.g., 3 stars = 0.6)
+          const points = (userRating || 0) / 5;
+          totalCalculatedPoints += points;
+        } else {
+          // MCQ or IDENTIFICATION: strictly 1 point for correct, 0 for incorrect
+          // Assumes the UI sends 1/0 or true/false
+          totalCalculatedPoints += userRating ? 1 : 0;
         }
+      });
 
-        res.json({
-            success: true,
-            message: "Scorecard finalized successfully",
-            final_score: totalCalculatedPoints.toFixed(2),
-            out_of: totalQuestions
+      // 3. Update the submission in the database
+      const updated = await knex('submissions')
+        .where({ id: submission_id })
+        .update({
+          interviewer_notes: comments,
+          manual_ratings: JSON.stringify(ratings), // Store raw stars/booleans for UI display
+          manual_score: totalCalculatedPoints.toFixed(2), // The weighted score (e.g., 2.80)
+          status: 'REVIEWED',
+          updated_at: knex.fn.now()
         });
+
+      if (!updated) {
+        return res.status(404).json({ error: "Submission record not found." });
+      }
+
+      res.json({
+        success: true,
+        message: "Scorecard finalized successfully",
+        final_score: totalCalculatedPoints.toFixed(2),
+        out_of: totalQuestions
+      });
 
     } catch (err) {
-        console.error("Scorecard Update Error:", err);
-        res.status(500).json({ error: "Internal server error while saving scorecard." });
+      console.error("Scorecard Update Error:", err);
+      res.status(500).json({ error: "Internal server error while saving scorecard." });
     }
-});
+  });
 
 
   return router;

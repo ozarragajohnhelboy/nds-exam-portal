@@ -13,9 +13,7 @@ const MenuBar = ({ editor }) => {
         { label: 'Plain Text', value: 'null' },
         { label: 'JavaScript', value: 'javascript' },
         { label: 'Python', value: 'python' },
-        { label: 'HTML', value: 'xml' },
-        { label: 'CSS', value: 'css' },
-        { label: 'SQL', value: 'sql' }
+        { label: 'Java', value: 'java' },
     ];
 
     const addImage = () => {

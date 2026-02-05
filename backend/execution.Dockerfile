@@ -1,33 +1,30 @@
-# Use a slim stable Debian base
 FROM debian:bookworm-slim
 
-# 1. Avoid interactive prompts during build
 ENV DEBIAN_FRONTEND=noninteractive
 
-# 2. Install Python and Java (OpenJDK)
-# We install 'python3-minimal' and 'openjdk-17-jdk-headless' to save space
+# Combine all installs into one block to minimize image layers
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
     openjdk-17-jdk-headless \
     curl \
     ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-# 3. Install Node.js (LTS Version)
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    build-essential \ 
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y nodejs \
+    && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# 4. Create a non-privileged sandbox user
-# This prevents code from running as 'root' inside the container
+# Create sandbox user
 RUN useradd -m -s /bin/bash sandbox
-USER sandbox
+
+# Set permissions for the sandbox home
 WORKDIR /home/sandbox
+RUN chown -R sandbox:sandbox /home/sandbox
 
-# 5. Metadata
-LABEL description="Polyglot Code Execution Runner for Node, Python, and Java"
-LABEL version="1.0"
+USER sandbox
 
-# Default command (overridden by your service's dockerCmd)
+LABEL description="Polyglot Code Execution Runner"
+LABEL version="1.1"
+
 CMD ["/bin/bash"]

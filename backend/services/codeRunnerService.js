@@ -73,7 +73,6 @@ public class Solution {
 };
 
 async function runCodeInDocker(language, userCode, testCase, tempDir) {
-
     if (!fs.existsSync(tempDir)) {
         fs.mkdirSync(tempDir, { recursive: true });
     }
@@ -86,27 +85,34 @@ async function runCodeInDocker(language, userCode, testCase, tempDir) {
     try {
         const script = HARNESSES[lang](userCode, testCase);
         fs.writeFileSync(filePath, script, { encoding: 'utf8', flag: 'w' });
-
-        console.log(`✅ File written: ${fileName} (${fs.statSync(filePath).size} bytes)`);
-
     } catch (err) {
         console.error("❌ FS WRITE ERROR:", err.message);
         return { success: false, error: "System failed to write code file." };
     }
 
     const commands = {
-        python: `python3 ${fileName} `,
-        javascript: `node ${fileName} `,
+        python: `python3 ${fileName}`,
+        javascript: `node ${fileName}`,
         java: `javac ${fileName} && java Solution`
     };
 
-    let absolutePath = tempDir.replace(/\\/g, '/');
-    if (absolutePath.includes(':')) {
-        const drive = absolutePath.charAt(0).toLowerCase();
-        absolutePath = `/${drive}${absolutePath.substring(2)}`;
-    }
+    // GCP/Linux Path Normalization
+    const absolutePath = path.resolve(tempDir);
 
-    const dockerCmd = `docker run --rm -v "${absolutePath}:/home/sandbox:ro" --net none --memory 256m --cpus 0.5 runner-image /bin/bash -c "cd /home/sandbox && ${commands[lang]}"`;
+    /**
+     * DOCKER STRATEGY:
+     * 1. -v : Mounts host tempDir to /mnt/code as Read-Only.
+     * 2. --tmpfs: Creates a 50MB writable RAM disk at /home/sandbox.
+     * 3. bash -c: Copies code from RO mount to Writable RAM disk, then executes.
+     */
+    const dockerCmd = `docker run --rm \
+        -v "${absolutePath}:/mnt/code:ro" \
+        --tmpfs /home/sandbox:rw,size=50m \
+        --net none \
+        --memory 256m \
+        --cpus 0.5 \
+        --user sandbox \
+        runner-image /bin/bash -c "cp /mnt/code/* /home/sandbox/ && cd /home/sandbox && ${commands[lang]}"`;
 
     try {
         const { stdout, stderr } = await execPromise(dockerCmd, {
@@ -116,12 +122,16 @@ async function runCodeInDocker(language, userCode, testCase, tempDir) {
 
         return { success: true, output: stdout.trim() };
     } catch (err) {
-        // If the process timed out or crashed, err.stderr will contain the reason
+        // Log error for debugging but return clean error to candidate
+        console.error("Docker Exec Error:", err.stderr || err.message);
         return {
             success: false,
-            error: err.stderr || err.stdout || err.message,
+            error: err.stderr || err.stdout || "Execution Error",
             isTimeout: err.killed
         };
+    } finally {
+        // Optional: Cleanup temp files on host after execution
+        try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch (e) {}
     }
 }
 

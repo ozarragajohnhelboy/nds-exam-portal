@@ -247,7 +247,7 @@ module.exports = (knex) => {
                         status: 'SUBMITTED',
                         score: finalScore,
                         total_questions: totalQuestions,
-                        review_status: 'PENDING',
+                        status: 'PENDING',
                         created_at: trx.fn.now()
                     })
                     .returning('id');

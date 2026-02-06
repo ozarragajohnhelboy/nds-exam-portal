@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authorize } = require('../middleware/auth');
+const { authorize } = require('../middleware/authorize');
 const bcrypt = require('bcrypt');
 const { cleanQueue, submissionQueue } = require('../services/queueService');
 const { transporter } = require('../services/emailService')
@@ -17,6 +17,18 @@ module.exports = (knex) => {
       console.error('Admin Fetch Error:', error.message);
       return res.status(500).json({ error: "Could not fetch users" }); // Added return
     }
+  });
+
+  router.put('/profile', authorize(['ADMIN']), async (req, res) => {
+    const { avatar_url, name } = req.body;
+    await knex('users')
+      .where({ id: req.user.id })
+      .update({
+        avatar_url,
+        name,
+        updated_at: knex.fn.now()
+      });
+    res.json({ message: "Profile updated" });
   });
 
   // --- 2. Health Check ---

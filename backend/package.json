@@ -1,19 +1,20 @@
 {
   "name": "recruitment-platform-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "Polyglot Recruitment Platform - Serverless Edition",
   "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "npx knex migrate:latest && npx knex seed:run && node index.js",
-    "dev": "nodemon --ignore temp/* index.js"
+  "engines": {
+    "node": ">=20.0.0"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon --ignore '/tmp/*' index.js",
+    "migrate:latest": "knex migrate:latest",
+    "seed:run": "knex seed:run"
+  },
   "dependencies": {
-    "bcrypt": "^6.0.0",
+    "@google-cloud/tasks": "^5.6.0",
+    "@google-cloud/storage": "^7.15.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -22,10 +23,8 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
     "knex": "^3.1.0",
-    "multer": "^2.0.2",
     "nodemailer": "^7.0.12",
-    "pg": "^8.17.2",
-    "vm2": "^3.10.3"
+    "pg": "^8.17.2"
   },
   "devDependencies": {
     "nodemon": "^3.1.11"

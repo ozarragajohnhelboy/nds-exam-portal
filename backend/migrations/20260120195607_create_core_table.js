@@ -8,6 +8,7 @@ exports.up = async function (knex) {
       table.string('name');
       table.string('span').defaultTo('general');
       table.string('role').defaultTo('CANDIDATE');
+      table.string('avatar_url');
       table.timestamps(true, true);
       table.timestamp('deleted_at').nullable();
     })

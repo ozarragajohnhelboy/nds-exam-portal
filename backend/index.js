@@ -1,10 +1,11 @@
 const path = require('path');
 const dotenv = require('dotenv');
 
-// 1. LOAD ENVIRONMENT VARIABLES FIRST
+// 1. LOAD ENVIRONMENT VARIABLES
+// Cloud Run usually injects these directly, but this keeps local dev working
 const envFile = process.env.NODE_ENV === 'production' ? '.env.production' : '.env';
 dotenv.config({ 
-  path: path.resolve(__dirname, envFile) 
+    path: path.resolve(__dirname, envFile) 
 });
 
 const express = require('express');
@@ -16,31 +17,23 @@ const helmet = require('helmet');
 const validateEnv = require('./utils/validateEnv');
 validateEnv(); 
 
-// 3. DATABASE INITIALIZATION
-// Point to the config subfolder
+// 3. DATABASE INITIALIZATION (Knex + Postgres)
 const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
 const allConfigs = require(knexConfigPath);
-
-// Select the environment config
 const knexConfig = allConfigs[process.env.NODE_ENV || 'development'];
-
-// Initialize Knex
 const knex = require('knex')(knexConfig);
 
-// 4. WORKER INITIALIZATION
-require('./workers/submissionWorker');
-
+// 4. SERVER CONFIGURATION
 const app = express();
-const PORT = process.env.PORT || 5000;
+// Cloud Run injects PORT environment variable automatically
+const PORT = process.env.PORT || 8080; 
 
-// --- 5. GLOBAL MIDDLEWARE (Must be BEFORE routes) ---
-
-// Essential for fixing "Cannot destructure property 'email' of 'req.body'"
+// --- 5. GLOBAL MIDDLEWARE ---
 app.use(express.json()); 
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Security Headers
+// Security Headers (Refactored for Cloud Run URLs)
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -49,13 +42,13 @@ app.use(
         "script-src": ["'self'", "https://cdnjs.cloudflare.com"],
         "connect-src": [
           "'self'", 
-          "http://localhost:5000", 
-          "http://35.247.174.51:5000", 
+          "http://localhost:8080", 
+          process.env.BACKEND_URL || "", // Your Cloud Run URL
           "https://cdnjs.cloudflare.com"
         ],
         "worker-src": ["'self'", "blob:"],
         "style-src": ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com"],
-        "img-src": ["'self'", "data:", "https:"],
+        "img-src": ["'self'", "data:", "https://storage.googleapis.com"], // Allow GCS
       },
     },
   })
@@ -70,24 +63,25 @@ app.use(cors({
 }));
 
 // --- 6. ROUTE MOUNTING ---
-
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const candidateRoutes = require('./routes/candidate');
 const interviewerRoutes = require('./routes/interviewer');
 const imageUploadRoutes = require('./routes/upload');
+// New Worker Route for Cloud Tasks
+const workerRoutes = require('./routes/worker'); 
 
 app.use('/api/auth', authRoutes(knex));
 app.use('/api/admin', adminRoutes(knex));
 app.use('/api/candidate', candidateRoutes(knex));
 app.use('/api/interviewer', interviewerRoutes(knex));
-app.use('/api/upload', imageUploadRoutes());
+app.use('/api/upload', imageUploadRoutes()); 
+app.use('/api/worker', workerRoutes(knex)); 
 
-// Static Files
-app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+// NOTE: Static uploads via express.static are removed. 
+// Use Google Cloud Storage URLs in your frontend.
 
-// --- 7. ERROR HANDLING (Must be AFTER routes) ---
-
+// --- 7. ERROR HANDLING ---
 app.use((err, req, res, next) => {
   console.error('💥 Server Error:', err.stack);
   if (res.headersSent) {
@@ -99,8 +93,8 @@ app.use((err, req, res, next) => {
 });
 
 // --- 8. SERVER START ---
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 API Server is firing on all cylinders!`);
-    console.log(`📡 Listening on port: ${PORT}`);
+// Note: We remove '0.0.0.0' and allow Cloud Run to handle binding
+app.listen(PORT, () => {
+    console.log(`🚀 API Server active on port: ${PORT}`);
     console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
 });

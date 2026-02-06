@@ -7,37 +7,29 @@ module.exports = {
     client: 'pg',
     connection: process.env.DATABASE_URL,
     migrations: { directory: './migrations' },
-    seeds: { directory: './seeds' } // for initial data seeding
+    seeds: { directory: './seeds' }
   },
 
-  staging: {
+  production: {
     client: 'pg',
-    connection: process.env.DATABASE_URL,
-    pool: {
-      min: 2,
-      max: 10
-    },
-    migrations: {
-      tableName: 'knex_migrations'
-    }
-  },
-
- production: {
-    client: 'pg', // Ensure you are using 'pg'
     connection: {
-      host: process.env.POSTGRES_IP,
-      port: 5432,
+      // CLOUD RUN CHANGE: Use 'host' as the path to the Unix socket
+      // The format is usually /cloudsql/PROJECT_ID:REGION:INSTANCE_NAME
+      host: process.env.INSTANCE_CONNECTION_NAME 
+            ? `/cloudsql/${process.env.INSTANCE_CONNECTION_NAME}` 
+            : process.env.POSTGRES_IP, 
       user: process.env.POSTGRES_USER,
-      password: process.env.POSTGRES_PASSWORD, // Raw password here
+      password: process.env.POSTGRES_PASSWORD,
       database: process.env.POSTGRES_DB,
-      ssl: {
-        rejectUnauthorized: false // Often required for GCP managed databases
-      }
+      // No SSL object needed when using Unix Sockets
     },
     pool: {
-      min: 0,
+      min: 1, // Cloud Run instances are ephemeral; keeping 1 warm is helpful
       max: 10,
-      acquireTimeoutMillis: 30000 // Give it 30 seconds to try
+      acquireTimeoutMillis: 30000,
+      // IMPORTANT: Add an idle timeout to help close connections 
+      // when Cloud Run scales down or throttles the CPU.
+      idleTimeoutMillis: 10000 
     },
     migrations: {
       directory: './migrations',

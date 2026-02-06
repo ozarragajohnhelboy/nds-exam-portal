@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs'); 
 const { sendResetEmail } = require('../services/emailService');
 const { logAction } = require('../utils/logger');
 
@@ -13,37 +13,35 @@ module.exports = (knex) => {
 
             const user = await knex('users').where({ email }).first();
 
-            // We check password only if user exists to prevent timing attacks
+            // Verify using bcryptjs (API is identical to bcrypt)
             if (!user || !(await bcrypt.compare(password, user.password))) {
                 return res.status(401).json({ error: "Invalid email or password" });
             }
 
-            // check if user is deactivated (Soft Delete check)
             if (user.deleted_at) {
                 return res.status(403).json({ error: "Account deactivated. Contact Admin." });
             }
 
-            // Generate Access Token (Short lived)
             const accessToken = jwt.sign(
                 { id: user.id, email: user.email, name: user.name, role: user.role },
                 process.env.ACCESS_TOKEN_SECRET,
                 { expiresIn: '15m' }
             );
 
-            // Generate Refresh Token (Long lived)
             const refreshToken = jwt.sign(
                 { id: user.id },
                 process.env.REFRESH_TOKEN_SECRET,
                 { expiresIn: '7d' }
             );
 
-            // Set Refresh Token in HttpOnly Cookie
+            // Cloud Run Production Cookie Settings
             res.cookie('refreshToken', refreshToken, {
                 httpOnly: true,
-                // Change 'strict' to 'lax' for local development compatibility
-                sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
+                // In production (Cloud Run), Secure must be true
                 secure: process.env.NODE_ENV === 'production',
-                maxAge: 7 * 24 * 60 * 60 * 1000
+                sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
+                maxAge: 7 * 24 * 60 * 60 * 1000,
+                path: '/' // Ensure cookie is available for /refresh
             });
 
             await logAction(knex, {
@@ -67,7 +65,6 @@ module.exports = (knex) => {
     // --- 2. REFRESH TOKEN ROUTE ---
     router.post('/refresh', async (req, res) => {
         const refreshToken = req.cookies.refreshToken;
-
         if (!refreshToken) return res.status(401).json({ error: "Session expired" });
 
         try {
@@ -76,14 +73,13 @@ module.exports = (knex) => {
 
             if (!user || user.deleted_at) return res.status(403).json({ error: "Invalid session" });
 
-            // 1. Generate new Access Token
             const newAccessToken = jwt.sign(
                 { id: user.id, email: user.email, name: user.name, role: user.role },
                 process.env.ACCESS_TOKEN_SECRET,
                 { expiresIn: '15m' }
             );
 
-            // 2. OPTIONAL BUT RECOMMENDED: Refresh Token Rotation
+            // Token Rotation: Generate new refresh token
             const newRefreshToken = jwt.sign(
                 { id: user.id },
                 process.env.REFRESH_TOKEN_SECRET,
@@ -94,7 +90,8 @@ module.exports = (knex) => {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-                maxAge: 7 * 24 * 60 * 60 * 1000
+                maxAge: 7 * 24 * 60 * 60 * 1000,
+                path: '/'
             });
 
             return res.json({ accessToken: newAccessToken });
@@ -102,12 +99,14 @@ module.exports = (knex) => {
             return res.status(403).json({ error: "Session invalid" });
         }
     });
+
     // --- 3. LOGOUT ROUTE ---
     router.post('/logout', (req, res) => {
         res.clearCookie('refreshToken', {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict'
+            sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
+            path: '/'
         });
         return res.json({ message: "Logged out successfully" });
     });
@@ -115,25 +114,20 @@ module.exports = (knex) => {
     // --- 4. RESET PASSWORD ---
     router.post('/reset-password', async (req, res) => {
         const { token, password } = req.body;
-
         try {
-            // 1. Verify token
             const decoded = jwt.verify(token, process.env.RESET_TOKEN_SECRET);
-
-            // 2. Hash new password
+            
+            // 2. Hash using bcryptjs
             const hashedPassword = await bcrypt.hash(password, 10);
 
-            // 3. Update DB
             const updated = await knex('users')
                 .where({ id: decoded.id })
                 .update({
                     password: hashedPassword,
-                    updated_at: new Date()
+                    updated_at: knex.fn.now() // Use Knex helper for DB compatibility
                 });
 
             if (!updated) return res.status(404).json({ error: "User not found." });
-
-            res.json({ message: "Password updated successfully." });
 
             await logAction(knex, {
                 userId: decoded.id,
@@ -142,30 +136,25 @@ module.exports = (knex) => {
                 req
             });
 
+            res.json({ message: "Password updated successfully." });
         } catch (err) {
             res.status(400).json({ error: "Token invalid or expired." });
         }
     });
 
-
     // --- 5. FORGOT PASSWORD EMAIL ---
     router.post('/forgot-password', async (req, res) => {
         const { email } = req.body;
-
         try {
             const user = await knex('users').where({ email }).first();
 
-            // Security best practice: Don't tell the user if the email doesn't exist.
-            // But for internal tools, you might want to log it.
             if (user) {
-                // Generate a reset token (JWT expiring in 1 hour)
                 const resetToken = jwt.sign(
                     { id: user.id },
                     process.env.RESET_TOKEN_SECRET,
                     { expiresIn: '1h' }
                 );
 
-                // Dispatch the email
                 await sendResetEmail(user.email, user.name, resetToken);
 
                 await logAction(knex, {
@@ -176,7 +165,8 @@ module.exports = (knex) => {
                 });
             }
 
-            res.json({ message: "If an account exists, you will recieve a password reset link." });
+            // Always return success to prevent email enumeration attacks
+            res.json({ message: "If an account exists, you will receive a password reset link." });
         } catch (error) {
             console.error('Mailer Error:', error);
             res.status(500).json({ error: "System failed to dispatch recovery email." });

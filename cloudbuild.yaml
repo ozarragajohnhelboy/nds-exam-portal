@@ -12,7 +12,7 @@ steps:
     id: 'push-backend'
     waitFor: ['build-backend']
 
-  # 3. Deploy Backend to Cloud Run (with Health Check Probes)
+# 3. Deploy Backend to Cloud Run (with corrected Probe syntax)
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
     args:
@@ -28,13 +28,9 @@ steps:
       - '--allow-unauthenticated'
       - '--memory'
       - '1Gi'
-      # Startup Probe: Wait for runtimes to initialize before serving traffic
-      - '--startup-probe-type=http'
-      - '--startup-probe-path=/api/health'
-      - '--startup-probe-initial-delay=5'
-      # Liveness Probe: Auto-restart container if health check fails
-      - '--liveness-probe-type=http'
-      - '--liveness-probe-path=/api/health'
+      # Correct Syntax: httpGet.path=[path],initialDelaySeconds=[seconds]
+      - '--startup-probe=httpGet.path=/api/health,initialDelaySeconds=10,timeoutSeconds=1,failureThreshold=3'
+      - '--liveness-probe=httpGet.path=/api/health,timeoutSeconds=1,periodSeconds=10'
     id: 'deploy-backend'
     waitFor: ['push-backend']
 

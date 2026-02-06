@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ShieldAlert, LogIn, Lock, Cpu } from 'lucide-react'; // Added Cpu icon for versioning
 import api from '../../api/axios';
-import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import ForgotPasswordModal from '../components/common/ForgotPasswordModal';
 
 // You can pull this from package.json or an environment variable
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';

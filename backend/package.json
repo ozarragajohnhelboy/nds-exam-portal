@@ -13,8 +13,8 @@
     "seed:run": "knex seed:run"
   },
   "dependencies": {
-    "@google-cloud/tasks": "^5.6.0",
     "@google-cloud/storage": "^7.15.0",
+    "@google-cloud/tasks": "^6.2.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

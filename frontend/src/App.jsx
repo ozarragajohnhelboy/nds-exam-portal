@@ -6,7 +6,7 @@ import Navbar from './components/common/Navbar';
 import ProtectedRoute from './components/common/ProtectedRoute';
 
 // Pages
-import Login from './pages/Login';
+import Login from './pages/common/Login';
 import UserManagement from './pages/admin/UserManagement';
 import SystemHealth from './pages/admin/SystemHealth';
 import Settings from './pages/admin/Settings';
@@ -15,8 +15,8 @@ import EvaluationsPage from './pages/interviewer/EvaluationPage';
 import Dashboard from './pages/candidate/Dashboard';
 import ExamSession from './pages/candidate/ExamSession';
 import SubmissionSuccess from './pages/candidate/SubmissionSuccess';
-import Unauthorized from './pages/Unauthorized';
-import ResetPassword from './pages/ResetPassword';
+import Unauthorized from './pages/common/Unauthorized';
+import ResetPassword from './pages/common/ResetPassword';
 
 function App() {
   const [user, setUser] = useState(null);

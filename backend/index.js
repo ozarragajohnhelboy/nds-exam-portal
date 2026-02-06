@@ -4,8 +4,8 @@ const dotenv = require('dotenv');
 // 1. LOAD ENVIRONMENT VARIABLES
 // Cloud Run usually injects these directly, but this keeps local dev working
 const envFile = process.env.NODE_ENV === 'production' ? '.env.production' : '.env';
-dotenv.config({ 
-    path: path.resolve(__dirname, envFile) 
+dotenv.config({
+  path: path.resolve(__dirname, envFile)
 });
 
 const express = require('express');
@@ -15,7 +15,7 @@ const helmet = require('helmet');
 
 // 2. VALIDATION
 const validateEnv = require('./utils/validateEnv');
-validateEnv(); 
+validateEnv();
 
 // 3. DATABASE INITIALIZATION (Knex + Postgres)
 const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
@@ -26,10 +26,10 @@ const knex = require('knex')(knexConfig);
 // 4. SERVER CONFIGURATION
 const app = express();
 // Cloud Run injects PORT environment variable automatically
-const PORT = process.env.PORT || 8080; 
+const PORT = process.env.PORT || 8080;
 
 // --- 5. GLOBAL MIDDLEWARE ---
-app.use(express.json()); 
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
@@ -41,8 +41,8 @@ app.use(
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
         "script-src": ["'self'", "https://cdnjs.cloudflare.com"],
         "connect-src": [
-          "'self'", 
-          "http://localhost:8080", 
+          "'self'",
+          "http://localhost:8080",
           process.env.BACKEND_URL || "", // Your Cloud Run URL
           "https://cdnjs.cloudflare.com"
         ],
@@ -62,6 +62,27 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
 }));
 
+// Health Check Route
+app.get('/api/health', async (req, res) => {
+  const healthcheck = {
+    status: 'UP',
+    uptime: process.uptime(),
+    timestamp: Date.now(),
+    // Optional: Add a simple DB check if you're using Knex
+    db: 'OK'
+  };
+
+  try {
+    // Quick check to see if DB is responsive
+    // await knex.raw('SELECT 1'); 
+    res.status(200).send(healthcheck);
+  } catch (error) {
+    healthcheck.status = 'DOWN';
+    healthcheck.db = 'ERROR';
+    res.status(503).send(healthcheck);
+  }
+});
+
 // --- 6. ROUTE MOUNTING ---
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
@@ -69,14 +90,14 @@ const candidateRoutes = require('./routes/candidate');
 const interviewerRoutes = require('./routes/interviewer');
 const imageUploadRoutes = require('./routes/upload');
 // New Worker Route for Cloud Tasks
-const workerRoutes = require('./routes/worker'); 
+const workerRoutes = require('./routes/worker');
 
 app.use('/api/auth', authRoutes(knex));
 app.use('/api/admin', adminRoutes(knex));
 app.use('/api/candidate', candidateRoutes(knex));
 app.use('/api/interviewer', interviewerRoutes(knex));
-app.use('/api/upload', imageUploadRoutes()); 
-app.use('/api/worker', workerRoutes(knex)); 
+app.use('/api/upload', imageUploadRoutes());
+app.use('/api/worker', workerRoutes(knex));
 
 // NOTE: Static uploads via express.static are removed. 
 // Use Google Cloud Storage URLs in your frontend.
@@ -87,14 +108,14 @@ app.use((err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
-  res.status(500).json({ 
-    error: process.env.NODE_ENV === 'production' ? 'Internal Server Error' : err.message 
+  res.status(500).json({
+    error: process.env.NODE_ENV === 'production' ? 'Internal Server Error' : err.message
   });
 });
 
 // --- 8. SERVER START ---
 // Note: We remove '0.0.0.0' and allow Cloud Run to handle binding
 app.listen(PORT, () => {
-    console.log(`🚀 API Server active on port: ${PORT}`);
-    console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`🚀 API Server active on port: ${PORT}`);
+  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
 });

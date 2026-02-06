@@ -1,0 +1,29 @@
+# Dependency directories
+node_modules
+jspm_packages
+.npm
+
+# Build output
+dist
+build
+.next
+out
+
+# Environment secrets
+.env
+.env.local
+.env.production.local
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor folders
+.vscode
+.idea
+.DS_Store
+
+# Version control
+.git
+.gitignore

@@ -1,0 +1,57 @@
+server {
+    # We use a placeholder that envsubst will replace
+    listen ${PORT};
+    server_name localhost;
+
+    root /usr/share/nginx/html; 
+    index index.html;
+
+    # Gzip for Performance
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript;
+
+    # 1. Frontend Routes (SPA handling)
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 2. Static Assets
+    location ~* \.(png|jpg|jpeg|gif|ico|svg|css|js)$ {
+        try_files $uri =404;
+        access_log off;
+        expires max;
+        add_header Cache-Control "public, no-transform";
+    }
+
+    # 3. Backend API Proxy
+    location /api/ {
+        # Ensure there is NO trailing slash here if you want /api/login 
+        # to reach the backend as /api/login
+        proxy_pass ${BACKEND_URL}; 
+        
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        
+        # Cloud Run requires the Host header to match the service URL
+        proxy_set_header Host ${BACKEND_HOST};
+        
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        
+        # CRITICAL for Cloud Run: Enables SNI so Google's frontend knows 
+        # which service you are trying to reach via HTTPS
+        proxy_ssl_server_name on; 
+    }
+
+    location /health {
+        access_log off; # Keep logs clean
+        proxy_pass ${BACKEND_URL}/api/health;
+        proxy_ssl_server_name on;
+        proxy_set_header Host ${BACKEND_HOST};
+    }
+
+    # Security Headers
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-Content-Type-Options "nosniff";
+}

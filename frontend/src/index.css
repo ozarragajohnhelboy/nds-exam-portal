@@ -4,15 +4,12 @@
 
 :root {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  /* Overriding default dark theme to ensure platform consistency */
   color-scheme: light;
 }
 
-/* --- Base Logic & Security --- */
 @layer base {
   body {
-    @apply bg-gray-50 text-nds-navy m-0 min-h-screen flex;
-    /* Global protection: prevents text-dragging/highlighting outside allowed areas */
+    @apply bg-gray-50 text-slate-900 m-0 min-h-screen flex;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -21,135 +18,77 @@
     @apply w-full flex flex-col;
   }
 
-  /* Allow text selection only in designated input areas */
+  /* Only allow selection in editable areas */
   input, 
   textarea, 
   [contenteditable="true"], 
-  .monaco-editor {
+  .monaco-editor,
+  .prose {
     user-select: text !important;
     -webkit-user-select: text !important;
   }
 }
 
-/* --- Component Overrides --- */
 @layer components {
-  /* Aligned with your nds palette */
   .btn-primary {
-    @apply bg-nds-navy text-white px-4 py-2 rounded-md hover:bg-nds-steel transition-all font-black uppercase tracking-widest text-[10px] disabled:opacity-50;
+    @apply bg-slate-900 text-white px-4 py-2 rounded-md hover:bg-slate-800 transition-all font-bold uppercase tracking-widest text-[10px] disabled:opacity-50;
   }
   
   .input-field {
-    @apply w-full border border-slate-200 rounded-md p-2 focus:ring-2 focus:ring-nds-steel focus:border-transparent outline-none transition-all;
+    @apply w-full border border-slate-200 rounded-md p-2 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all;
   }
 
-  .card {
-    @apply bg-white p-6 rounded-lg shadow-sm border border-slate-200;
+  /* Tiptap Editor Styling */
+  .ProseMirror {
+    @apply min-h-[200px] outline-none;
   }
 
-  /* Custom Glassmorphism Utility using your nds-glass color */
-  .glass-panel {
-    @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-xl;
-  }
-}
-
-/* --- Monaco & UI Polish --- */
-
-/* Wrapper to fix height issues in flex containers */
-.monaco-editor-wrapper {
-  @apply border border-slate-200 overflow-hidden h-full;
-}
-
-/* Operational Brief Scrollbar (Sidebar) */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  @apply bg-gray-100;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  @apply bg-slate-300 rounded-full;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  @apply bg-nds-steel;
-}
-
-/* Animation for the "Breach" warning and Diagnostic results */
-@keyframes diagnostic-slide {
-  from { transform: translateY(10px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-.diagnostic-animate {
-  animation: diagnostic-slide 0.4s ease-out forwards;
-}
-
-/* Hide Monaco's focus ring for a cleaner "terminal" feel */
-.monaco-editor .focused {
-  outline: none !important;
-}
-
-/* Ensure TipTap editor content handles images and spacing correctly */
-.ProseMirror {
-    padding: 1rem;
-    outline: none;
-}
-
-.ProseMirror img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 0.5rem;
-    margin: 1rem 0;
-}
-
-.ProseMirror p.is-editor-empty:first-child::before {
+  /* Placeholder logic */
+  .ProseMirror p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
-    float: left;
-    color: #adb5bd;
-    pointer-events: none;
-    height: 0;
+    @apply float-left text-slate-400 pointer-events-none h-0;
+  }
+
+  /* Links */
+  .ProseMirror a {
+    @apply text-blue-600 underline cursor-pointer;
+  }
+
+  /* Image styling within the editor */
+  .ProseMirror img {
+    @apply max-w-full h-auto rounded-lg border border-slate-200 my-4 transition-transform hover:scale-[1.01];
+  }
+
+  /* Code Block Container (Lowlight) */
+  .ProseMirror pre {
+    @apply bg-slate-900 text-slate-100 font-mono p-4 rounded-lg my-6 relative overflow-x-auto;
+  }
+
+  /* Language Badge for Code Blocks */
+  .ProseMirror pre::before {
+    content: attr(data-language);
+    @apply absolute top-2 right-3 text-[10px] font-bold uppercase text-slate-500 tracking-wider;
+  }
+
+  /* Syntax Highlighting (Lowlight/Highlight.js) */
+  .hljs-comment, .hljs-quote { @apply text-slate-500 italic; }
+  .hljs-keyword, .hljs-selector-tag { @apply text-pink-400; }
+  .hljs-string, .hljs-doctag { @apply text-amber-200; }
+  .hljs-title, .hljs-section, .hljs-selector-id { @apply text-blue-300 font-bold; }
+  .hljs-variable, .hljs-template-variable { @apply text-teal-200; }
+  .hljs-type, .hljs-number { @apply text-orange-300; }
+  .hljs-function { @apply text-blue-400; }
 }
 
-/* Styling for the code block container */
-.ProseMirror pre {
-  background: #1e1e1e; /* Dark background */
-  color: #dcdcdc;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  margin: 1rem 0;
+/* Typography Overrides for Tiptap (Ensures <ul> and <ol> show bullets) */
+.prose ul {
+  @apply list-disc list-outside ml-4;
 }
 
-/* Syntax Highlighting Colors (GitHub Dark style) */
-.hljs-comment { color: #6a9955; }
-.hljs-keyword { color: #569cd6; }
-.hljs-string { color: #ce9178; }
-.hljs-function { color: #dcdcaa; }
-.hljs-number { color: #b5cea8; }
-
-/* Container for the code block */
-.ProseMirror pre {
-    position: relative;
-    background: #1e1e1e;
-    padding: 1.5rem 1rem 1rem 1rem; /* Extra top padding for the label */
+.prose ol {
+  @apply list-decimal list-outside ml-4;
 }
 
-/* The language label logic */
-.ProseMirror pre[language]::before {
-    content: attr(language);
-    position: absolute;
-    top: 4px;
-    right: 10px;
-    font-size: 0.65rem;
-    color: #888;
-    text-transform: uppercase;
-    font-weight: bold;
-    letter-spacing: 0.05em;
-}
-
-/* Ensure the label doesn't overlap text if no language is set */
-.ProseMirror pre:not([language])::before {
-    content: 'TEXT';
+.prose p {
+  @apply my-2;
 }

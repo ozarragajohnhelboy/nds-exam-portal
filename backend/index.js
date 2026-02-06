@@ -50,7 +50,7 @@ app.use(
         "connect-src": [
           "'self'", 
           "http://localhost:5000", 
-          "http://35.247.174.51", 
+          "http://35.247.174.51:5000", 
           "https://cdnjs.cloudflare.com"
         ],
         "worker-src": ["'self'", "blob:"],

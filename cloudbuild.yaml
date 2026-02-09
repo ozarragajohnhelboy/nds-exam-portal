@@ -27,7 +27,17 @@ steps:
       - 'managed'
       - '--allow-unauthenticated'
       - '--set-env-vars'
-      - 'GCS_BUCKET_NAME=nds-examportal-assets-prod'
+      - |
+        NODE_ENV=production,
+        DATABASE_URL=postgresql://postgres:exampasswordnochar@/nds-exam-db?host=/cloudsql/ndsdata-internal:asia-southeast1:nds-exam-db-instance,
+        JWT_SECRET=3827c2b46caed3bab5269f38de9c3d34a2608ef815b5e71425008c97bf354f48,
+        ACCESS_TOKEN_SECRET=d03d7e5f1d54e7a5d0c29cf4b9df829dafb7a3809ebb286ed953c22590161451,
+        REFRESH_TOKEN_SECRET=0f7306d225bc4d42c9ce46d2ef85551a06bc18db576315dd7446a3a1186511f6,
+        GCS_BUCKET_NAME=nds-examportal-assets-prod,
+        EMAIL_HOST=mail.ndsdata.com,
+        EMAIL_PORT=465,
+        EMAIL_USER=manila.talenthub@ndsdata.com,
+        EMAIL_PASS=gmsxL]XFnw2~
       - '--memory'
       - '1Gi'
       - '--cpu-boost'

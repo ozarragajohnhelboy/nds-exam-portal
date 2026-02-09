@@ -17,7 +17,7 @@ const client = new CloudTasksClient();
  */
 async function createCloudTask(queueName, endpoint, payload) {
     const project = process.env.PROJECT_ID;
-    const location = process.env.LOCATION || 'us-central1';
+    const location = process.env.LOCATION || 'asia-southeast1';
     const backendUrl = process.env.BACKEND_URL; // e.g., https://your-app-xyz.a.run.app
 
     const parent = client.queuePath(project, location, queueName);
@@ -31,6 +31,9 @@ async function createCloudTask(queueName, endpoint, payload) {
                 'Content-Type': 'application/json',
             },
             body: Buffer.from(JSON.stringify(payload)).toString('base64'),
+            oidcToken: {
+                serviceAccountEmail: process.env.SERVICE_ACCT_EMAIL,
+            },
         },
     };
 

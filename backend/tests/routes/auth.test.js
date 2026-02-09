@@ -20,10 +20,10 @@ const mockLogger = {
     logAction: jest.fn()
 };
 
-jest.mock('bcrypt');
+jest.mock('bcryptjs');
 jest.mock('jsonwebtoken');
-jest.mock('../utils/logger', () => mockLogger);
-jest.mock('../services/emailService', () => mockEmailService);
+jest.mock('../../utils/logger', () => mockLogger);
+jest.mock('../../services/emailService', () => mockEmailService);
 
 const app = express();
 app.use(express.json());

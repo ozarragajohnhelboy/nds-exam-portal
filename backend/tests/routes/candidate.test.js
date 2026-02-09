@@ -24,15 +24,11 @@ const mockQueue = {
 };
 
 // 2. Mock Middleware
-jest.mock('../middleware/auth', () => ({
+jest.mock('../../middleware/auth', () => ({
     authorize: () => (req, res, next) => {
         req.user = { id: 'c0a80101-0000-0000-0000-000000000001', role: 'CANDIDATE' };
         next();
     }
-}));
-
-jest.mock('../services/queueService', () => ({
-    submissionQueue: mockQueue
 }));
 
 const app = express();

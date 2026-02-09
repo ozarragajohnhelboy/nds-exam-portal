@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { processSubmission } = require('../services/submissionProcessor');
+const { processSubmission } = require('../processors/submissionProcessor');
 // Assume runCodeInSandbox is exported from your service
 const { runCodeInSandbox } = require('../services/codeRunnerService');
 

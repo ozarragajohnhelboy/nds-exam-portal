@@ -21,7 +21,7 @@ const mockKnex = Object.assign(jest.fn(() => mockKnex), {
 });
 
 // Mock Auth Middleware
-jest.mock('../middleware/auth', () => ({
+jest.mock('../../middleware/auth', () => ({
   authorize: () => (req, res, next) => {
     req.user = { id: 'interviewer-123', role: 'INTERVIEWER' };
     next();

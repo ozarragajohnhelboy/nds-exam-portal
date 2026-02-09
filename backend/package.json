@@ -10,7 +10,9 @@
     "start": "node index.js",
     "dev": "nodemon --ignore '/tmp/*' index.js",
     "migrate:latest": "knex migrate:latest",
-    "seed:run": "knex seed:run"
+    "seed:run": "knex seed:run",
+    "test": "jest",
+    "test:watch": "jest --watchAll"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.15.0",
@@ -28,6 +30,8 @@
     "pg": "^8.17.2"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
+    "jest": "^30.2.0",
+    "nodemon": "^3.1.11",
+    "supertest": "^7.2.2"
   }
 }

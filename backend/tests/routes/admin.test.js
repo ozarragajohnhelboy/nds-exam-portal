@@ -25,7 +25,7 @@ const mockQueue = {
 const mockCleanQueue = jest.fn();
 
 // 2. Mock Middleware & Services
-jest.mock('../middleware/auth', () => ({
+jest.mock('../../middleware/auth', () => ({
     authorize: () => (req, res, next) => {
         req.user = { id: 'admin-uuid', role: 'ADMIN' };
         next();

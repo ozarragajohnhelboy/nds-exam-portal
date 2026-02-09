@@ -89,10 +89,20 @@ exports.up = async function (knex) {
       table.jsonb('metadata'); // Stores extra info like IP address or browser
       table.timestamp('created_at').defaultTo(knex.fn.now());
     })
+    .createTable('job_executions', (table) => {
+      table.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
+      table.uuid('candidate_id').references('id').inTable('users').onDelete('CASCADE');
+      table.uuid('question_id').references('id').inTable('questions').onDelete('CASCADE');
+      table.string('status').defaultTo('PENDING'); // PENDING, COMPLETED, FAILED
+      table.text('output'); // Store stringified JSON results from sandbox
+      table.text('error_message');
+      table.timestamps(true, true);
+    });
 };
 
 exports.down = function (knex) {
   return knex.schema
+    .dropTable('job_executions')
     .dropTableIfExists('audit_logs')
     .dropTableIfExists('submission_answers')
     .dropTableIfExists('submissions')

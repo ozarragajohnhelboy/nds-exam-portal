@@ -3,7 +3,7 @@ const router = express.Router();
 const { authorize } = require('../middleware/authorize');
 const { logAction } = require('../utils/logger');
 // New service for Cloud Run asynchronous task handling
-const { createCloudTask } = require('../services/cloudTaskService'); 
+const { createCloudTask } = require('../services/cloudTaskService');
 
 /**
  * Helper: Validate UUID Format
@@ -163,7 +163,7 @@ module.exports = (knex) => {
                 const options = typeof question.options === 'string' ? JSON.parse(question.options) : question.options;
                 const correctTexts = options.filter(opt => opt.is_correct).map(opt => String(opt.text).trim());
                 const submitted = Array.isArray(answer) ? answer.map(a => String(a).trim()) : (answer ? [String(answer).trim()] : []);
-                
+
                 isCorrect = submitted.length === correctTexts.length && submitted.every(val => correctTexts.includes(val));
             } else {
                 isCorrect = String(answer).trim().toLowerCase() === String(question.correct_answer).trim().toLowerCase();
@@ -207,6 +207,9 @@ module.exports = (knex) => {
                         execution_stats: typeof ans.raw === 'object' ? JSON.stringify(ans.raw) : ans.raw
                     }));
                     await trx('submission_answers').insert(answerRecords);
+                    await trx('job_executions')
+                        .where({ candidate_id: userId })
+                        .del();
                 }
                 return submission.id;
             });
@@ -244,20 +247,58 @@ module.exports = (knex) => {
     // --- 8. Coding Execution (Sandbox Trigger) ---
     router.post('/execute', authorize(['CANDIDATE']), async (req, res) => {
         const { code, questionId, language = 'javascript' } = req.body;
+        const userId = req.user.id;
+
         try {
             const question = await knex('questions').where({ id: questionId }).first();
             if (!question) return res.status(404).json({ error: "Question not found" });
 
-            // In Cloud Run, we trigger an async task or hit a dedicated sandbox service
-            const taskId = await createCloudTask('execution-queue', '/worker/execute-preview', { 
-                code, 
-                language, 
-                testCases: question.test_cases 
+            // 1. Create a "PENDING" record in the DB so the frontend doesn't get a 404
+            const [jobId] = await knex('job_executions').insert({
+                candidate_id: userId,
+                question_id: questionId,
+                status: 'PENDING',
+                created_at: knex.fn.now()
+            }).returning('id');
+
+            // 2. Trigger the Cloud Task, passing our internal DB jobId
+            await createCloudTask('execution-queue', '/worker/execute-preview', {
+                jobId, // Pass the DB ID to the worker
+                code,
+                language,
+                testCases: question.test_cases
             });
 
-            res.json({ success: true, jobId: taskId });
+            // 3. Return our internal DB ID for polling
+            res.json({ success: true, jobId });
         } catch (error) {
+            console.error("Execution Queue Error:", error);
             res.status(500).json({ error: "Failed to queue execution" });
+        }
+    });
+
+    // --- Stable Job Status Polling (Replaces Task API polling) ---
+    router.get('/job-status/:jobId', authorize(['CANDIDATE']), async (req, res) => {
+        const { jobId } = req.params;
+
+        try {
+            // Check our database, NOT the Google Tasks API
+            const job = await knex('job_executions')
+                .where({ id: jobId, candidate_id: req.user.id })
+                .first();
+
+            if (!job) {
+                return res.status(404).json({ error: "Job record not found" });
+            }
+
+            // Return the status and the result (filled later by the worker)
+            res.json({
+                status: job.status, // 'PENDING', 'COMPLETED', or 'FAILED'
+                result: job.output ? JSON.parse(job.output) : null,
+                error: job.error_message
+            });
+        } catch (error) {
+            res.status(500).json({ error: "Status check failed" });
         }
     });
 
@@ -270,10 +311,12 @@ module.exports = (knex) => {
                 .select('ea.started_at', 'ea.id', 'e.duration')
                 .first();
 
+            if (!session) return res.status(404).json({ error: "Session not found" });
+
             const startTime = new Date(session.started_at).getTime();
             const durationSeconds = (session.duration || 60) * 60;
             const elapsedSeconds = Math.floor((new Date().getTime() - startTime) / 1000);
-            const remainingTime = durationSeconds - elapsedSeconds;
+            const remainingTime = Math.max(0, durationSeconds - elapsedSeconds);
 
             if (remainingTime <= 0) {
                 await knex('exam_assignments').where({ id: session.id }).update({ status: 'COMPLETED' });
@@ -288,11 +331,11 @@ module.exports = (knex) => {
     // --- 10. Event Logging & Health ---
     router.post('/exams/:examId/log-event', authorize(['CANDIDATE']), async (req, res) => {
         try {
-            await logAction(knex, { 
-                userId: req.user.id, 
-                action: req.body.type, 
-                resource: 'exam', 
-                req 
+            await logAction(knex, {
+                userId: req.user.id,
+                action: req.body.type,
+                resource: 'exam',
+                req
             });
             res.status(200).json({ message: 'Event logged' });
         } catch (error) {

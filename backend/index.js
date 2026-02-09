@@ -9,6 +9,29 @@ dotenv.config({
 });
 
 const express = require('express');
+
+// Health Check Route
+app.get('/api/health', async (req, res) => {
+  const healthcheck = {
+    status: 'UP',
+    uptime: process.uptime(),
+    timestamp: Date.now(),
+    // Optional: Add a simple DB check if you're using Knex
+    db: 'OK'
+  };
+
+  try {
+    // Quick check to see if DB is responsive
+    // await knex.raw('SELECT 1'); 
+    res.status(200).send(healthcheck);
+  } catch (error) {
+    healthcheck.status = 'DOWN';
+    healthcheck.db = 'ERROR';
+    res.status(503).send(healthcheck);
+  }
+});
+
+
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
@@ -61,27 +84,6 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
 }));
-
-// Health Check Route
-app.get('/api/health', async (req, res) => {
-  const healthcheck = {
-    status: 'UP',
-    uptime: process.uptime(),
-    timestamp: Date.now(),
-    // Optional: Add a simple DB check if you're using Knex
-    db: 'OK'
-  };
-
-  try {
-    // Quick check to see if DB is responsive
-    // await knex.raw('SELECT 1'); 
-    res.status(200).send(healthcheck);
-  } catch (error) {
-    healthcheck.status = 'DOWN';
-    healthcheck.db = 'ERROR';
-    res.status(503).send(healthcheck);
-  }
-});
 
 // --- 6. ROUTE MOUNTING ---
 const authRoutes = require('./routes/auth');

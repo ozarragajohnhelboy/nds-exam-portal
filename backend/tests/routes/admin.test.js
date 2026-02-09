@@ -1,7 +1,7 @@
 const request = require('supertest');
 const express = require('express');
 const adminRouter = require('../../routes/admin');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 
 // 1. Mock Dependencies
 const mockKnex = Object.assign(jest.fn(() => mockKnex), {

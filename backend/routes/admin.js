@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { authorize } = require('../middleware/authorize');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const { transporter } = require('../services/emailService')
 
 

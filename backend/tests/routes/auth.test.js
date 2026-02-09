@@ -2,7 +2,7 @@ const request = require('supertest');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const authRouter = require('../../routes/auth'); // Adjust path
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 // 1. Mock Dependencies

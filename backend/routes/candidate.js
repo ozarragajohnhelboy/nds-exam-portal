@@ -253,36 +253,39 @@ module.exports = (knex) => {
             const question = await knex('questions').where({ id: questionId }).first();
             if (!question) return res.status(404).json({ error: "Question not found" });
 
-            // 1. Create a "PENDING" record in the DB so the frontend doesn't get a 404
-            const [jobId] = await knex('job_executions').insert({
+            // 1. Create record
+            const insertResult = await knex('job_executions').insert({
                 candidate_id: userId,
                 question_id: questionId,
                 status: 'PENDING',
                 created_at: knex.fn.now()
             }).returning('id');
 
-            // 2. Trigger the Cloud Task, passing our internal DB jobId
+            const actualJobId = typeof insertResult[0] === 'object'
+                ? insertResult[0].id
+                : insertResult[0];
+
+            // 2. Trigger Cloud Task with the primitive ID
             await createCloudTask('execution-queue', '/worker/execute-preview', {
-                jobId, // Pass the DB ID to the worker
+                jobId: actualJobId,
                 code,
                 language,
                 testCases: question.test_cases
             });
 
             // 3. Return our internal DB ID for polling
-            res.json({ success: true, jobId });
+            res.json({ success: true, jobId: actualJobId });
         } catch (error) {
             console.error("Execution Queue Error:", error);
             res.status(500).json({ error: "Failed to queue execution" });
         }
     });
 
-    // --- Stable Job Status Polling (Replaces Task API polling) ---
+    // --- Stable Job Status Polling (Optimized) ---
     router.get('/job-status/:jobId', authorize(['CANDIDATE']), async (req, res) => {
         const { jobId } = req.params;
 
         try {
-            // Check our database, NOT the Google Tasks API
             const job = await knex('job_executions')
                 .where({ id: jobId, candidate_id: req.user.id })
                 .first();
@@ -291,13 +294,24 @@ module.exports = (knex) => {
                 return res.status(404).json({ error: "Job record not found" });
             }
 
-            // Return the status and the result (filled later by the worker)
+            // Parse results safely
+            let parsedResults = null;
+            if (job.output) {
+                try {
+                    parsedResults = typeof job.output === 'string' ? JSON.parse(job.output) : job.output;
+                } catch (e) {
+                    console.error("JSON Parse Error for job output:", jobId);
+                    parsedResults = { error: "Malformed test results" };
+                }
+            }
+
             res.json({
-                status: job.status, // 'PENDING', 'COMPLETED', or 'FAILED'
-                result: job.output ? JSON.parse(job.output) : null,
-                error: job.error_message
+                status: job.status.toLowerCase(),
+                results: parsedResults,
+                reason: job.error_message
             });
         } catch (error) {
+            console.error("Status check error:", error);
             res.status(500).json({ error: "Status check failed" });
         }
     });

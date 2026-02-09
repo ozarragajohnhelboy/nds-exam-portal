@@ -400,9 +400,10 @@ const ExamSession = () => {
 
             // --- Awaitable Polling Logic ---
             if (isCoding && res.data?.jobId) {
-                const jobId = typeof res.data.jobId === 'object'
-                    ? res.data.jobId.id || res.data.jobId.jobId
-                    : res.data.jobId;
+                const rawJobId = res.data.jobId;
+                const jobId = typeof rawJobId === 'object' ? rawJobId.id : rawJobId;
+
+                if (!jobId) throw new Error("Job ID missing from server response");
 
                 data = await new Promise((resolve, reject) => {
                     const pollInterval = setInterval(async () => {

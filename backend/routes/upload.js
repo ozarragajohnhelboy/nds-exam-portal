@@ -4,61 +4,62 @@ const multer = require('multer');
 const path = require('path');
 const { Storage } = require('@google-cloud/storage');
 
-// 1. Initialize Google Cloud Storage
 const storageClient = new Storage();
-const bucketName = process.env.GCS_BUCKET_NAME; 
+const bucketName = process.env.GCS_BUCKET_NAME;
 const bucket = storageClient.bucket(bucketName);
 
-// 2. Configure Multer to use Memory Storage (Required for Serverless)
 const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
-    fileFilter: (req, file, cb) => {
-        const allowedTypes = /jpeg|jpg|png|gif|webp/;
-        const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-        const mimetype = allowedTypes.test(file.mimetype);
-        if (extname && mimetype) return cb(null, true);
-        cb(new Error('Only image files are allowed!'));
-    }
-});
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+}).single('image'); // Move .single() here for cleaner usage
 
 module.exports = () => {
-    // 3. THE UPLOAD ROUTE
-    router.post('/images', upload.single('image'), async (req, res) => {
-        try {
+    router.post('/images', (req, res) => {
+        // 1. Manually call upload to catch Multer-specific errors
+        upload(req, res, async (err) => {
+            if (err instanceof multer.MulterError) {
+                return res.status(400).json({ error: `Multer Error: ${err.message}` });
+            } else if (err) {
+                return res.status(400).json({ error: err.message });
+            }
+
             if (!req.file) {
                 return res.status(400).json({ error: 'No file uploaded' });
             }
 
-            // Create a unique filename
-            const uniqueFilename = `${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(req.file.originalname)}`;
-            const blob = bucket.file(uniqueFilename);
-            
-            // Create a write stream to GCS
-            const blobStream = blob.createWriteStream({
-                resumable: false,
-                contentType: req.file.mimetype,
-                public: true // Optional: Makes the file public immediately
-            });
+            try {
+                const uniqueFilename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(req.file.originalname)}`;
+                const blob = bucket.file(uniqueFilename);
 
-            blobStream.on('error', (err) => {
-                console.error('GCS Upload Error:', err);
-                res.status(500).json({ error: 'Failed to upload to Cloud Storage' });
-            });
+                const blobStream = blob.createWriteStream({
+                    resumable: false,
+                    contentType: req.file.mimetype,
+                    // 'publicRead' is the more reliable predefined ACL for most buckets
+                    predefinedAcl: 'publicRead', 
+                });
 
-            blobStream.on('finish', () => {
-                // The public URL for the file
-                const publicUrl = `https://storage.googleapis.com/${bucket.name}/${blob.name}`;
-                res.json({ url: publicUrl });
-            });
+                blobStream.on('error', (uploadErr) => {
+                    console.error('GCS Upload Error:', uploadErr);
+                    res.status(500).json({ error: 'Cloud Storage upload failed' });
+                });
 
-            // Write the buffer from Multer to GCS
-            blobStream.end(req.file.buffer);
+                blobStream.on('finish', () => {
+                    // Use the standardized public URL format
+                    const publicUrl = `https://storage.googleapis.com/${bucketName}/${blob.name}`;
+                    res.status(200).json({ 
+                        message: 'Upload successful',
+                        url: publicUrl 
+                    });
+                });
 
-        } catch (err) {
-            console.error('Upload Controller Error:', err);
-            res.status(500).json({ error: 'Internal server error during upload' });
-        }
+                // Send the buffer to GCS
+                blobStream.end(req.file.buffer);
+
+            } catch (catchErr) {
+                console.error('Logic Error:', catchErr);
+                res.status(500).json({ error: 'Internal server error' });
+            }
+        });
     });
 
     return router;

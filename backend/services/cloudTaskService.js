@@ -1,4 +1,12 @@
 const { CloudTasksClient } = require('@google-cloud/tasks');
+
+const config = {};
+if (process.env.NODE_ENV !== 'production') {
+  config.port = 8123;
+  config.servicePath = 'localhost';
+  config.sslCreds = require('@grpc/grpc-js').credentials.createInsecure();
+}
+
 const client = new CloudTasksClient();
 
 /**

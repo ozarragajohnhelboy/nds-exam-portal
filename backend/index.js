@@ -90,7 +90,6 @@ const adminRoutes = require('./routes/admin');
 const candidateRoutes = require('./routes/candidate');
 const interviewerRoutes = require('./routes/interviewer');
 const imageUploadRoutes = require('./routes/upload');
-// New Worker Route for Cloud Tasks
 const workerRoutes = require('./routes/worker');
 
 app.use('/api/auth', authRoutes(knex));

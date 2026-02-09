@@ -1,9 +1,15 @@
 const express = require('express');
-const { processSubmission } = require('../processors/submissionProcessor');
+const router = express.Router();
+const { processSubmission } = require('../services/submissionProcessor');
+// Assume runCodeInSandbox is exported from your service
+const { runCodeInSandbox } = require('../services/codeRunnerService');
 
 module.exports = (knex) => {
-    const router = express.Router();
-
+    
+    /**
+     * 1. Asynchronous Grading Worker
+     * Triggered by: createCloudTask('grading-queue', '/worker/process', { jobId })
+     */
     router.post('/process', async (req, res) => {
         const { jobId } = req.body;
 
@@ -12,70 +18,83 @@ module.exports = (knex) => {
         }
 
         try {
-            // 1. Fetch the submission and associated coding answers
-            // We join with questions to get the test_cases for the processor
-            const submission = await knex('submissions').where('id', jobId).first();
-            
-            if (!submission) {
-                return res.status(404).send('Job not found');
-            }
+            console.log(`[WORKER] Starting grading for Submission ID: ${jobId}`);
 
+            // 1. Fetch data from DB (submission and test cases)
+            const submission = await knex('submissions').where({ id: jobId }).first();
             const answers = await knex('submission_answers as sa')
                 .join('questions as q', 'sa.question_id', 'q.id')
                 .where('sa.submission_id', jobId)
-                .where('q.type', 'CODING') // Only process coding tasks here
-                .select('sa.*', 'q.test_cases', 'q.language as questionLanguage');
+                .select('sa.*', 'q.test_cases', 'q.language as q_lang');
 
-            // 2. Mark as processing
-            await knex('submissions').where('id', jobId).update({ status: 'PROCESSING' });
+            let totalPassed = 0;
 
-            // 3. Process each coding answer
-            let totalPassed = submission.score || 0; // Start with MCQ score if already calculated
+            // 2. Process each coding answer
+            for (const ans of answers) {
+                // Only run sandbox for coding questions
+                if (ans.submitted_code && ans.test_cases) {
+                    const result = await processSubmission({
+                        code: ans.submitted_code,
+                        language: ans.q_lang || 'javascript',
+                        testCases: typeof ans.test_cases === 'string' ? JSON.parse(ans.test_cases) : ans.test_cases
+                    }, jobId);
 
-            for (const answer of answers) {
-                const jobData = {
-                    code: answer.submitted_code,
-                    language: answer.language || answer.questionLanguage,
-                    testCases: typeof answer.test_cases === 'string' 
-                        ? JSON.parse(answer.test_cases) 
-                        : answer.test_cases
-                };
-
-                const results = await processSubmission(jobData, `${jobId}_${answer.id}`);
-
-                // 4. Update the specific answer record with test results
-                await knex('submission_answers')
-                    .where('id', answer.id)
-                    .update({
-                        is_correct: results.passed === results.total,
-                        points_earned: results.passed === results.total ? 1 : 0,
-                        execution_stats: JSON.stringify(results.details)
-                    });
-
-                if (results.passed === results.total) {
-                    totalPassed++;
+                    if (result.success) {
+                        totalPassed += result.passed;
+                        // Update specific answer stats
+                        await knex('submission_answers')
+                            .where({ id: ans.id })
+                            .update({ 
+                                execution_stats: JSON.stringify(result.details),
+                                is_correct: result.passed === result.total 
+                            });
+                    }
                 }
             }
 
-            // 5. Finalize the master submission record
+            // 3. Finalize Submission Status
             await knex('submissions')
-                .where('id', jobId)
-                .update({
-                    score: totalPassed,
+                .where({ id: jobId })
+                .update({ 
                     status: 'COMPLETED',
-                    updated_at: knex.fn.now()
+                    score: totalPassed, // Simplified logic: update as needed
+                    updated_at: knex.fn.now() 
                 });
 
-            res.status(200).send('Processed successfully');
+            console.log(`[WORKER] Completed grading for Submission ID: ${jobId}`);
+            res.status(200).send('Grading Complete');
         } catch (error) {
-            console.error(`Worker Error (Job ${jobId}):`, error);
-            
-            await knex('submissions')
-                .where('id', jobId)
-                .update({ status: 'FAILED', updated_at: knex.fn.now() });
+            console.error(`[WORKER ERROR] Grading failed for Job ${jobId}:`, error);
+            // Returning 500 tells Cloud Tasks to RETRY the task later
+            res.status(500).send('Internal Server Error - Retry queued');
+        }
+    });
 
-            // Returning 500 triggers Cloud Task retry mechanism
-            res.status(500).send('Processing failed, will retry');
+    /**
+     * 2. Preview Execution Worker (For "Run Code" button)
+     * Triggered by: createCloudTask('execution-queue', '/worker/execute-preview', { ... })
+     */
+    router.post('/execute-preview', async (req, res) => {
+        const { code, language, testCases } = req.body;
+
+        try {
+            console.log(`[WORKER] Executing Preview Code...`);
+            
+            const result = await processSubmission({
+                code,
+                language,
+                testCases: typeof testCases === 'string' ? JSON.parse(testCases) : testCases
+            }, 'preview-' + Date.now());
+
+            // Since this is a preview, we might want to store this in a temporary 
+            // result table or a cache that the frontend polls. 
+            // For now, we log it.
+            console.log(`[WORKER] Preview Result: ${result.passed}/${result.total} passed`);
+            
+            res.status(200).json(result);
+        } catch (error) {
+            console.error(`[WORKER ERROR] Execution preview failed:`, error);
+            res.status(500).send('Execution Failed');
         }
     });
 

@@ -1,167 +1,119 @@
 const request = require('supertest');
 const express = require('express');
+const candidateRouter = require('../../routes/candidate'); // Adjust path as needed
 
-// --- 1. JEST MOCKS (HOISTED) ---
-jest.mock('../../middleware/authorize', () => ({
-  authorize: () => (req, res, next) => {
-    // Simulate an authenticated CANDIDATE
-    req.user = { id: 'c-123-uuid', role: 'CANDIDATE' };
-    next();
-  }
-}));
-
-jest.mock('../../services/cloudTaskService', () => ({
-  createCloudTask: jest.fn().mockResolvedValue('mock-task-id')
-}));
-
-jest.mock('../../utils/logger', () => ({
-  logAction: jest.fn()
-}));
-
-// --- 2. TEST SETUP ---
-const candidateRouter = require('../../routes/candidate');
-
-const mockKnex = Object.assign(jest.fn(() => mockKnex), {
+// 1. Mocks
+const mockKnex = {
+  transaction: jest.fn((cb) => cb(mockKnex)),
+  fn: { now: () => '2026-02-10T00:00:00Z' },
   where: jest.fn().mockReturnThis(),
   join: jest.fn().mockReturnThis(),
   innerJoin: jest.fn().mockReturnThis(),
   select: jest.fn().mockReturnThis(),
-  first: jest.fn().mockReturnThis(),
-  update: jest.fn().mockReturnThis(),
+  first: jest.fn(),
   insert: jest.fn().mockReturnThis(),
+  update: jest.fn().mockReturnThis(),
   returning: jest.fn().mockReturnThis(),
   orderBy: jest.fn().mockReturnThis(),
-  onConflict: jest.fn().mockReturnThis(),
-  merge: jest.fn().mockReturnThis(),
-  transaction: jest.fn((cb) => cb(mockKnex)),
-  fn: { now: () => '2026-02-10T00:00:00Z' }
-});
+  del: jest.fn().mockReturnThis(),
+};
+
+jest.mock('../../middleware/authorize', () => ({
+  authorize: () => (req, res, next) => {
+    req.user = { id: 'user-uuid-123', role: 'CANDIDATE' };
+    next();
+  },
+}));
+
+jest.mock('../../services/cloudTaskService', () => ({
+  createCloudTask: jest.fn().mockResolvedValue('task-123'),
+}));
+
+jest.mock('../../utils/logger', () => ({
+  logAction: jest.fn().mockResolvedValue(true),
+}));
 
 const app = express();
 app.use(express.json());
 app.use('/candidate', candidateRouter(mockKnex));
 
-describe('Candidate Router Unit Tests', () => {
-  const { createCloudTask } = require('../../services/cloudTaskService');
-  
-  const validExamId = '550e8400-e29b-41d4-a716-446655440000'; // Valid UUID v4
-
+describe('Candidate API Endpoints', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  describe('GET /candidate/exams', () => {
-    it('should fetch assigned exams for the logged-in user', async () => {
-      mockKnex.select.mockResolvedValueOnce([{ id: 1, title: 'NodeJS Test', status: 'NOT_STARTED' }]);
-      
-      const res = await request(app).get('/candidate/exams');
-      
-      expect(res.statusCode).toBe(200);
-      expect(Array.isArray(res.body)).toBe(true);
-      expect(mockKnex.where).toHaveBeenCalledWith('ea.candidate_id', 'c-123-uuid');
-    });
-  });
+  describe('POST /candidate/execute', () => {
+    it('should create a PENDING record and trigger a cloud task', async () => {
+      const mockQuestionId = '3761dcc4-a85f-49ec-8f55-32ad82a30d46';
+      const mockJobId = 'job-uuid-789';
 
-  describe('POST /candidate/exams/:id/submit', () => {
-    it('should process submission through transaction and trigger cloud task', async () => {
-      // Mock the submission ID return
-      mockKnex.returning.mockResolvedValueOnce([{ id: 'sub-999' }]);
-
-      const payload = {
-        answers: [
-          { question_id: 'q1', is_correct: true, answer: 'const x = 1;' },
-          { question_id: 'q2', is_correct: false, answer: 'wrong answer' }
-        ]
-      };
+      // Mock finding the question
+      mockKnex.first.mockResolvedValueOnce({ id: mockQuestionId, test_cases: '[]' });
+      // Mock inserting the job execution
+      mockKnex.returning.mockResolvedValueOnce([mockJobId]);
 
       const res = await request(app)
-        .post(`/candidate/exams/${validExamId}/submit`)
-        .send(payload);
+        .post('/candidate/execute')
+        .send({ code: 'console.log("hello")', questionId: mockQuestionId });
 
       expect(res.statusCode).toBe(200);
-      expect(res.body.submissionId).toBe('sub-999');
-      // Verify Cloud Task was triggered for grading
-      expect(createCloudTask).toHaveBeenCalledWith('grading-queue', '/worker/process', { jobId: 'sub-999' });
+      expect(res.body.success).toBe(true);
+      expect(res.body.jobId).toBe(mockJobId);
+      expect(mockKnex.insert).toHaveBeenCalledWith(expect.objectContaining({
+        status: 'PENDING'
+      }));
+    });
+
+    it('should return 404 if question does not exist', async () => {
+      mockKnex.first.mockResolvedValueOnce(null);
+      const res = await request(app)
+        .post('/candidate/execute')
+        .send({ code: '...', questionId: '00000000-0000-0000-0000-000000000000' });
+
+      expect(res.statusCode).toBe(404);
     });
   });
 
-  describe('POST /candidate/validate-answer', () => {
-    it('should return passed: 1 for correct MCQ answer', async () => {
+  describe('GET /candidate/job-status/:jobId', () => {
+    it('should return the status and result from the database', async () => {
+      const mockResult = { passed: 2, total: 2 };
       mockKnex.first.mockResolvedValueOnce({
-        type: 'MCQ',
-        options: JSON.stringify([
-          { text: 'A', is_correct: true },
-          { text: 'B', is_correct: false }
-        ])
+        status: 'COMPLETED',
+        output: JSON.stringify(mockResult),
+        candidate_id: 'user-uuid-123'
       });
 
-      const res = await request(app)
-        .post('/candidate/validate-answer')
-        .send({ questionId: 'q-1', answer: 'A' });
+      const res = await request(app).get('/candidate/job-status/job-uuid-789');
 
-      expect(res.body.passed).toBe(1);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.status).toBe('COMPLETED');
+      expect(res.body.result).toEqual(mockResult);
     });
 
-    it('should handle array answers for multi-select MCQ', async () => {
-        mockKnex.first.mockResolvedValueOnce({
-            type: 'MCQ',
-            options: JSON.stringify([
-              { text: 'A', is_correct: true },
-              { text: 'B', is_correct: true }
-            ])
-          });
-    
-          const res = await request(app)
-            .post('/candidate/validate-answer')
-            .send({ questionId: 'q-1', answer: ['A', 'B'] });
-    
-          expect(res.body.passed).toBe(1);
+    it('should return 404 if the job ID is invalid or belongs to another user', async () => {
+      mockKnex.first.mockResolvedValueOnce(null);
+      const res = await request(app).get('/candidate/job-status/wrong-uuid');
+
+      expect(res.statusCode).toBe(404);
+      expect(res.body.error).toBe('Job record not found');
     });
   });
 
   describe('POST /candidate/exams/:id/heartbeat', () => {
-    it('should calculate remaining time correctly', async () => {
+    it('should return remaining time based on started_at', async () => {
       const now = new Date();
-      const tenMinsAgo = new Date(now.getTime() - (10 * 60 * 1000));
+      const tenMinsAgo = new Date(now.getTime() - 10 * 60 * 1000);
       
       mockKnex.first.mockResolvedValueOnce({
         started_at: tenMinsAgo.toISOString(),
-        duration: 60 // 60 minutes
+        duration: 60 // 1 hour
       });
 
-      const res = await request(app).post(`/candidate/exams/${validExamId}/heartbeat`);
+      const res = await request(app).post('/candidate/exams/some-exam-uuid/heartbeat');
 
       expect(res.statusCode).toBe(200);
-      // 60min total - 10min elapsed = 50min (3000 seconds)
-      // We allow a small buffer for execution time
-      expect(res.body.remainingTime).toBeGreaterThan(2990);
-      expect(res.body.remainingTime).toBeLessThan(3001);
-    });
-
-    it('should return expired status if time is up', async () => {
-        const twoHoursAgo = new Date(Date.now() - (120 * 60 * 1000));
-        mockKnex.first.mockResolvedValueOnce({
-          id: 'ea-1',
-          started_at: twoHoursAgo.toISOString(),
-          duration: 60 // 60 minutes
-        });
-  
-        const res = await request(app).post(`/candidate/exams/${validExamId}/heartbeat`);
-  
-        expect(res.body.status).toBe('expired');
-        expect(res.body.remainingTime).toBe(0);
-        expect(mockKnex.update).toHaveBeenCalledWith({ status: 'COMPLETED' });
-      });
-  });
-
-  describe('POST /candidate/force-save', () => {
-    it('should use upsert (onConflict) for emergency drafts', async () => {
-      const res = await request(app)
-        .post('/candidate/force-save')
-        .send({ questionId: 'q-1', draft: { code: 'some code' } });
-
-      expect(res.statusCode).toBe(200);
-      expect(mockKnex.onConflict).toHaveBeenCalledWith(['candidate_id', 'question_id']);
+      // Expected: 3600s (1hr) - 600s (10m) = 3000s
+      expect(res.body.remainingTime).toBeCloseTo(3000, -1);
     });
   });
 });

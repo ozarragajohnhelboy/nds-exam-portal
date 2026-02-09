@@ -54,8 +54,8 @@ const MultipleChoiceRenderer = ({ question, value, onChange }) => {
                             key={index}
                             onClick={() => handleSelect(optionText)}
                             className={`w-full p-5 text-left border-2 transition-all flex items-center gap-4 group rounded-lg ${isSelected
-                                    ? 'border-[#001529] bg-[#001529] text-white shadow-lg translate-x-1'
-                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
+                                ? 'border-[#001529] bg-[#001529] text-white shadow-lg translate-x-1'
+                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
                                 }`}
                         >
                             {/* Checkbox vs Radio Shape */}
@@ -371,7 +371,8 @@ const ExamSession = () => {
         setResetVersion(prev => prev + 1);
 
         setPassedTasks(prev => {
-            const next = prev.filter(id => id !== questionId);
+            const next = { ...prev };
+            delete next[questionId];
             localStorage.setItem(`passed_tasks_${examId}`, JSON.stringify(next));
             return next;
         });
@@ -398,11 +399,15 @@ const ExamSession = () => {
             let data = null;
 
             // --- Awaitable Polling Logic ---
-            if (isCoding && res.data.jobId) {
+            if (isCoding && res.data?.jobId) {
+                const jobId = typeof res.data.jobId === 'object'
+                    ? res.data.jobId.id || res.data.jobId.jobId
+                    : res.data.jobId;
+
                 data = await new Promise((resolve, reject) => {
                     const pollInterval = setInterval(async () => {
                         try {
-                            const statusRes = await api.get(`candidate/job-status/${res.data.jobId}`);
+                            const statusRes = await api.get(`candidate/job-status/${jobId}`);
                             const job = statusRes.data;
 
                             if (job.status === 'completed') {

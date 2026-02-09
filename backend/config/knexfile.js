@@ -1,8 +1,4 @@
-/**
- * @type { Object.<string, import("knex").Knex.Config> }
- */
 module.exports = {
-
   development: {
     client: 'pg',
     connection: process.env.DATABASE_URL,
@@ -12,9 +8,16 @@ module.exports = {
 
   production: {
     client: 'pg',
-    connection: process.env.DATABASE_URL,
+    connection: {
+      // Use the socket path for 'host' in production
+      host: process.env.INSTANCE_UNIX_SOCKET || `/cloudsql/ndsdata-internal:asia-southeast1:nds-exam-db-instance`,
+      user: process.env.POSTGRES_USER || 'postgres',
+      password: process.env.POSTGRES_PASSWORD || 'exampasswordnochar',
+      database: process.env.POSTGRES_DB || 'nds-exam-db',
+      port: 5432
+    },
     pool: {
-      min: 1,
+      min: 0, // Set to 0 so idle connections can close
       max: 10,
       acquireTimeoutMillis: 60000,
       createTimeoutMillis: 30000,

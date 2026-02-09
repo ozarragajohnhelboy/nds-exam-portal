@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import api from '../../api/axios';
 import { 
   Pencil, Trash2, Plus, Users, BookOpen, Hammer, ExternalLink, 
-  Search, CheckCircle2, Clock, Award, Target, FileText, Mail, ChevronLeft 
+  Search, CheckCircle2, Clock, Award, Target, FileText, Mail, ChevronLeft, Handshake 
 } from 'lucide-react';
 
 // Sub-components
@@ -119,8 +119,8 @@ export default function InterviewerDashboard() {
       {/* Sidebar */}
       <aside className="w-64 bg-slate-900 text-white p-6 flex-shrink-0 flex flex-col shadow-2xl z-10">
         <div className="flex items-center gap-3 px-2 mb-10">
-          <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center font-bold text-xl shadow-inner italic">R</div>
-          <h1 className="text-xl font-bold tracking-tight">RecruitAI</h1>
+          <Handshake className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center font-bold text-xl shadow-inner italic"/>
+          <h1 className="text-xl font-bold tracking-tight">Recruiter Hub</h1>
         </div>
 
         <nav className="space-y-2 flex-1">

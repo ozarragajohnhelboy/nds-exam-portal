@@ -124,27 +124,6 @@ const SystemHealth = () => {
           </div>
         </div>
       </div>
-
-      <div className="mt-12 p-8 border-2 border-dashed border-red-200 bg-red-50/50 flex flex-col md:flex-row justify-between items-center gap-6">
-        <div>
-          <h4 className="text-red-600 font-black uppercase text-xs tracking-widest flex items-center gap-2 mb-1">
-            <AlertCircle size={14} /> Maintenance Protocol: Danger Zone
-          </h4>
-          <p className="text-gray-500 text-[10px] font-bold uppercase tracking-tight">
-            Purge the BullMQ Redis store to resolve stuck jobs or memory leaks.
-          </p>
-        </div>
-
-        <button
-          onClick={handleClearQueue}
-          disabled={isCleaning || error}
-          className={`flex items-center gap-3 px-8 py-3 text-[10px] font-black uppercase tracking-[0.2em] transition-all 
-            ${isCleaning ? 'bg-gray-400' : 'bg-red-600 hover:bg-red-700'} text-white shadow-xl active:scale-95 disabled:opacity-50`}
-        >
-          {isCleaning ? <RefreshCw className="animate-spin" size={16} /> : <Trash2 size={16} />}
-          {isCleaning ? 'Purging Cache...' : 'Wipe Redis Queue'}
-        </button>
-      </div>
     </div>
   );
 };

@@ -26,6 +26,8 @@ steps:
       - '--platform'
       - 'managed'
       - '--allow-unauthenticated'
+      - '--set-env-vars'
+      - 'GCS_BUCKET_NAME=nds-examportal-assets-prod'
       - '--memory'
       - '1Gi'
       - '--cpu-boost'

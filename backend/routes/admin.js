@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router();
 const { authorize } = require('../middleware/authorize');
 const bcrypt = require('bcrypt');
-const { cleanQueue, submissionQueue } = require('../services/queueService');
 const { transporter } = require('../services/emailService')
 
 
@@ -53,20 +52,6 @@ module.exports = (knex) => {
       } catch (mailErr) {
         console.error('Mail Server Offline:', mailErr.message);
         healthStatus.emailService = 'OFFLINE';
-      }
-
-      try {
-        // 1. Check Redis
-        const client = await submissionQueue.client;
-        const redisStatus = await client.ping();
-
-        if (redisStatus !== 'PONG') throw new Error('Redis unreachable');
-        // 2. Check Docker (Optional: check if the image exists)
-        // exec('docker image inspect runner-image', (err) => { ... });
-
-        healthStatus.redis = 'ONLINE'
-      } catch (rediserr) {
-        console.error('Redis Server Offline:', rediserr.message);
       }
 
       return res.json(healthStatus); // Added return
@@ -148,19 +133,6 @@ module.exports = (knex) => {
     } catch (error) {
       console.error('Create User Error:', error.message);
       return res.status(500).json({ error: "Failed to create user" });
-    }
-  });
-
-  // --- 6. Drain Redis Queue ---
-  router.post('/clear-queue', authorize(['ADMIN']), async (req, res) => {
-    try {
-      await cleanQueue('completed');
-      await cleanQueue('failed');
-      await cleanQueue('waiting'); // Careful: this cancels pending exams!
-
-      res.json({ success: true, message: "Queue cleaned successfully" });
-    } catch (error) {
-      res.status(500).json({ error: "Failed to clear queue" });
     }
   });
 

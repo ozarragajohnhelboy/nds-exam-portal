@@ -6,7 +6,6 @@ const SystemHealth = () => {
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [isCleaning, setIsCleaning] = useState(false);
 
   const fetchHealth = async () => {
     setLoading(true);
@@ -53,23 +52,6 @@ const SystemHealth = () => {
     );
   };
 
-  const handleClearQueue = async () => {
-    if (!window.confirm("CRITICAL: This will delete all pending, completed, and failed jobs in Redis. Proceed?")) return;
-
-    setIsCleaning(true);
-    try {
-      await api.post('/admin/clear-queue');
-      // Refresh status after cleaning
-      fetchHealth();
-      alert("Queue successfully purged.");
-    } catch (err) {
-      console.error("Failed to clear queue", err);
-      alert("Error: Could not reach the Redis cleanup service.");
-    } finally {
-      setIsCleaning(false);
-    }
-  };
-
   return (
     <div className="max-w-6xl mx-auto py-10 px-6 animate-fadeIn">
       {/* Diagnostic Header */}
@@ -101,7 +83,6 @@ const SystemHealth = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
         <StatusCard title="Primary Database" value={status?.database} icon={Database} />
         <StatusCard title="SMTP Gateway" value={status?.emailService} icon={Mail} />
-        <StatusCard title="Redis Queue" value={status?.redis} icon={HardDrive} />
         <StatusCard title="Core API Node" value={error ? 'OFFLINE' : 'ONLINE'} icon={Server} />
       </div>
 

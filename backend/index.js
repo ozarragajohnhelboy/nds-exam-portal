@@ -9,26 +9,12 @@ dotenv.config({
 });
 
 const express = require('express');
-const cors = require('cors');
-const cookieParser = require('cookie-parser');
-const helmet = require('helmet');
-
-// 2. VALIDATION
-const validateEnv = require('./utils/validateEnv');
-validateEnv();
-
-// 3. DATABASE INITIALIZATION (Knex + Postgres)
-const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
-const allConfigs = require(knexConfigPath);
-const knexConfig = allConfigs[process.env.NODE_ENV || 'development'];
-const knex = require('knex')(knexConfig);
-
-// 4. SERVER CONFIGURATION
+// 2. SERVER CONFIGURATION
 const app = express();
 // Cloud Run injects PORT environment variable automatically
 const PORT = process.env.PORT || 8080;
 
-// Health Check Route
+// 3. Health Check Route
 app.get('/api/health', async (req, res) => {
   const healthcheck = {
     status: 'UP',
@@ -50,7 +36,24 @@ app.get('/api/health', async (req, res) => {
 });
 
 
-// --- 5. GLOBAL MIDDLEWARE ---
+
+
+const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const helmet = require('helmet');
+
+// 4. VALIDATION
+const validateEnv = require('./utils/validateEnv');
+validateEnv();
+
+// 5. DATABASE INITIALIZATION (Knex + Postgres)
+const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
+const allConfigs = require(knexConfigPath);
+const knexConfig = allConfigs[process.env.NODE_ENV || 'development'];
+const knex = require('knex')(knexConfig);
+
+
+// 6. GLOBAL MIDDLEWARE ---
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -76,7 +79,7 @@ app.use(
   })
 );
 
-// CORS Configuration
+// 7. CORS Configuration
 app.use(cors({
   origin: process.env.FRONTEND_URL,
   credentials: true,
@@ -84,7 +87,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
 }));
 
-// --- 6. ROUTE MOUNTING ---
+// 8. ROUTE MOUNTING ---
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const candidateRoutes = require('./routes/candidate');
@@ -103,7 +106,7 @@ app.use('/api/worker', workerRoutes(knex));
 // NOTE: Static uploads via express.static are removed. 
 // Use Google Cloud Storage URLs in your frontend.
 
-// --- 7. ERROR HANDLING ---
+// 9. ERROR HANDLING ---
 app.use((err, req, res, next) => {
   console.error('💥 Server Error:', err.stack);
   if (res.headersSent) {
@@ -114,7 +117,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-// --- 8. SERVER START ---
+// 10. SERVER START ---
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 API Server active on port: ${PORT}`);
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);

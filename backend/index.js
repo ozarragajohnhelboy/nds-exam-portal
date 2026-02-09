@@ -36,15 +36,12 @@ app.get('/api/health', async (req, res) => {
 });
 
 
-
-
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
 
 // 4. VALIDATION
-const validateEnv = require('./utils/validateEnv');
-validateEnv();
+// TODO: Create validation logic for KV migration
 
 // 5. DATABASE INITIALIZATION (Knex + Postgres)
 const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');

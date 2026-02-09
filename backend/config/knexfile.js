@@ -10,7 +10,7 @@ module.exports = {
     client: 'pg',
     connection: {
       // Use the socket path for 'host' in production
-      host: process.env.INSTANCE_UNIX_SOCKET || `/cloudsql/ndsdata-internal:asia-southeast1:nds-exam-db-instance`,
+      host: process.env.INSTANCE_UNIX_SOCKET || `/cloudsql/ndsdata-internal:asia-southeast1:nds-postgres-be-01`,
       user: process.env.POSTGRES_USER || 'postgres',
       password: process.env.POSTGRES_PASSWORD || 'exampasswordnochar',
       database: process.env.POSTGRES_DB || 'nds-exam-db',

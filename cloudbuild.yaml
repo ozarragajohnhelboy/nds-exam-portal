@@ -1,9 +1,14 @@
 steps:
   # --- BACKEND SECTION ---
   
-  # 1. Build the Backend Image
+# 1. Build the Backend Image (Forcing no-cache to kill the "ghost" string)
   - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-t', 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/examportal-repo/backend:$COMMIT_SHA', './backend']
+    args: [
+      'build', 
+      '--no-cache', 
+      '-t', 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/examportal-repo/backend:$COMMIT_SHA', 
+      './backend'
+    ]
     id: 'build-backend'
 
   # 2. Push Backend to Artifact Registry

@@ -9,6 +9,24 @@ dotenv.config({
 });
 
 const express = require('express');
+const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const helmet = require('helmet');
+
+// 2. VALIDATION
+const validateEnv = require('./utils/validateEnv');
+validateEnv();
+
+// 3. DATABASE INITIALIZATION (Knex + Postgres)
+const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
+const allConfigs = require(knexConfigPath);
+const knexConfig = allConfigs[process.env.NODE_ENV || 'development'];
+const knex = require('knex')(knexConfig);
+
+// 4. SERVER CONFIGURATION
+const app = express();
+// Cloud Run injects PORT environment variable automatically
+const PORT = process.env.PORT || 8080;
 
 // Health Check Route
 app.get('/api/health', async (req, res) => {
@@ -31,25 +49,6 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-
-const cors = require('cors');
-const cookieParser = require('cookie-parser');
-const helmet = require('helmet');
-
-// 2. VALIDATION
-const validateEnv = require('./utils/validateEnv');
-validateEnv();
-
-// 3. DATABASE INITIALIZATION (Knex + Postgres)
-const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
-const allConfigs = require(knexConfigPath);
-const knexConfig = allConfigs[process.env.NODE_ENV || 'development'];
-const knex = require('knex')(knexConfig);
-
-// 4. SERVER CONFIGURATION
-const app = express();
-// Cloud Run injects PORT environment variable automatically
-const PORT = process.env.PORT || 8080;
 
 // --- 5. GLOBAL MIDDLEWARE ---
 app.use(express.json());
@@ -116,8 +115,7 @@ app.use((err, req, res, next) => {
 });
 
 // --- 8. SERVER START ---
-// Note: We remove '0.0.0.0' and allow Cloud Run to handle binding
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 API Server active on port: ${PORT}`);
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
 });

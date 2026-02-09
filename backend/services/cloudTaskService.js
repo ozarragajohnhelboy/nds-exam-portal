@@ -1,12 +1,4 @@
 const { CloudTasksClient } = require('@google-cloud/tasks');
-
-const config = {};
-if (process.env.NODE_ENV !== 'production') {
-  config.port = 8123;
-  config.servicePath = 'localhost';
-  config.sslCreds = require('@grpc/grpc-js').credentials.createInsecure();
-}
-
 const client = new CloudTasksClient();
 
 /**
@@ -16,6 +8,20 @@ const client = new CloudTasksClient();
  * @param {object} payload - The data to send to the worker
  */
 async function createCloudTask(queueName, endpoint, payload) {
+
+    // MOCKING FOR LOCAL DEBUG
+    if (process.env.NODE_ENV === 'development') {
+        console.log("--- LOCAL MOCK: Triggering Worker Directly ---");
+        // Using dynamic import or fetch to call your own local port
+        fetch(`http://localhost:5000${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        }).catch(err => console.error("Local mock failed:", err));
+
+        return; // Exit early
+    }
+
     const project = process.env.PROJECT_ID;
     const location = process.env.LOCATION || 'asia-southeast1';
     const backendUrl = process.env.BACKEND_URL; // e.g., https://your-app-xyz.a.run.app

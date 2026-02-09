@@ -408,7 +408,13 @@ const ExamSession = () => {
                 data = await new Promise((resolve, reject) => {
                     const pollInterval = setInterval(async () => {
                         try {
-                            const statusRes = await api.get(`candidate/job-status/${jobId}`);
+                            const statusRes = await api.get(`/candidate/job-status/${jobId}?t=${Date.now()}`, {
+                                headers: {
+                                    'Cache-Control': 'no-cache',
+                                    'Pragma': 'no-cache',
+                                    'Expires': '0',
+                                }
+                            });
                             const job = statusRes.data;
 
                             if (job.status === 'completed') {

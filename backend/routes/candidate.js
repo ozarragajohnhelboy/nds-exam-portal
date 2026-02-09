@@ -215,7 +215,7 @@ module.exports = (knex) => {
             });
 
             // Trigger asynchronous grading via Cloud Tasks
-            await createCloudTask('grading-queue', '/worker/process', { jobId: result });
+            await createCloudTask('grading-queue', '/api/worker/process', { jobId: result });
 
             res.json({ message: 'Assessment submitted successfully', submissionId: result });
         } catch (err) {
@@ -266,7 +266,7 @@ module.exports = (knex) => {
                 : insertResult[0];
 
             // 2. Trigger Cloud Task with the primitive ID
-            await createCloudTask('execution-queue', '/worker/execute-preview', {
+            await createCloudTask('execution-queue', '/api/worker/execute-preview', {
                 jobId: actualJobId,
                 code,
                 language,
@@ -283,6 +283,11 @@ module.exports = (knex) => {
 
     // --- Stable Job Status Polling (Optimized) ---
     router.get('/job-status/:jobId', authorize(['CANDIDATE']), async (req, res) => {
+        // Force no-cache headers
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+        res.set('Surrogate-Control', 'no-store');
         const { jobId } = req.params;
 
         try {

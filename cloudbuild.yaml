@@ -12,7 +12,7 @@ steps:
     id: 'push-backend'
     waitFor: ['build-backend']
 
-# 3. Deploy Backend to Cloud Run
+# --- 3. Deploy Backend to Cloud Run ---
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
     args:
@@ -26,6 +26,9 @@ steps:
       - '--platform'
       - 'managed'
       - '--allow-unauthenticated'
+      # 🔑 CRITICAL: This links the DB to the container
+      - '--add-cloudsql-instances'
+      - 'ndsdata-internal:asia-southeast1:nds-exam-db-instance'
       - '--set-env-vars'
       - |
         NODE_ENV=production,
@@ -41,11 +44,11 @@ steps:
       - '--memory'
       - '1Gi'
       - '--cpu-boost'
-      # Increased delay to 30s and failure threshold to 5 attempts
-      - '--startup-probe=httpGet.path=/api/health,initialDelaySeconds=30,timeoutSeconds=5,failureThreshold=5'
-      - '--liveness-probe=httpGet.path=/api/health,timeoutSeconds=2,periodSeconds=15'
+      - '--startup-probe=httpGet.path=/api/health,initialDelaySeconds=15,timeoutSeconds=5,failureThreshold=10'
+      - '--liveness-probe=httpGet.path=/api/health,timeoutSeconds=2,periodSeconds=20'
     id: 'deploy-backend'
     waitFor: ['push-backend']
+    
   # --- FRONTEND SECTION ---
 
   # 4. Build the Frontend Image

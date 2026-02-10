@@ -227,7 +227,7 @@ module.exports = (knex) => {
         .insert({
           candidate_id,
           exam_id,
-          status: 'NOT STARTED', // Standard status for a fresh assignment
+          status: 'NOT_STARTED', // Standard status for a fresh assignment
           created_at: knex.fn.now()
         })
         .returning('id'); // Useful if you need to log the ID

@@ -136,5 +136,34 @@ module.exports = (knex) => {
     }
   });
 
+  // --- 6. Soft Delete User ---
+  router.delete('/users/:id', authorize(['ADMIN']), async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      // Prevent admins from deleting themselves
+      if (id === req.user.id) {
+        return res.status(400).json({ error: "You cannot delete your own admin account." });
+      }
+
+      const updatedCount = await knex('users')
+        .where({ id })
+        .whereNull('deleted_at')
+        .update({
+          deleted_at: knex.fn.now(),
+          updated_at: knex.fn.now()
+        });
+
+      if (updatedCount === 0) {
+        return res.status(404).json({ error: "User not found or already deleted." });
+      }
+
+      return res.json({ message: "User deleted successfully" });
+    } catch (error) {
+      console.error('Delete User Error:', error.message);
+      return res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
   return router;
 };

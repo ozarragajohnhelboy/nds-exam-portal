@@ -102,7 +102,7 @@ exports.up = async function (knex) {
 
 exports.down = function (knex) {
   return knex.schema
-    .dropTable('job_executions')
+    .dropTableIfExists('job_executions')
     .dropTableIfExists('audit_logs')
     .dropTableIfExists('submission_answers')
     .dropTableIfExists('submissions')

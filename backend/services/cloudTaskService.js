@@ -24,10 +24,15 @@ async function createCloudTask(queueName, endpoint, payload) {
 
     const project = process.env.PROJECT_ID;
     const location = process.env.LOCATION || 'asia-southeast1';
-    const backendUrl = process.env.BACKEND_URL; // e.g., https://your-app-xyz.a.run.app
+    const backendUrl = process.env.BACKEND_URL;
+
+    // Ensure backendUrl doesn't have a trailing slash
+    const baseUrl = backendUrl.endsWith('/') ? backendUrl.slice(0, -1) : backendUrl;
+    // Ensure endpoint starts with a slash
+    const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
 
     const parent = client.queuePath(project, location, queueName);
-    const url = `${backendUrl}${endpoint}`;
+    const url = `${baseUrl}${path}`;
 
     const task = {
         httpRequest: {
@@ -39,6 +44,7 @@ async function createCloudTask(queueName, endpoint, payload) {
             body: Buffer.from(JSON.stringify(payload)).toString('base64'),
             oidcToken: {
                 serviceAccountEmail: process.env.SERVICE_ACCT_EMAIL,
+                audience: baseUrl
             },
         },
     };

@@ -35,21 +35,25 @@ module.exports = () => {
                     resumable: false,
                     contentType: req.file.mimetype,
                     // 'publicRead' is the more reliable predefined ACL for most buckets
-                    predefinedAcl: 'publicRead', 
+                    predefinedAcl: 'publicRead',
                 });
 
                 blobStream.on('error', (uploadErr) => {
-                    console.error('GCS Upload Error:', uploadErr);
-                    res.status(500).json({ error: 'Cloud Storage upload failed' });
+                    if (!res.headersSent) {
+                        console.error('GCS Upload Error:', uploadErr);
+                        return res.status(500).json({ error: 'Cloud Storage upload failed' });
+                    }
                 });
 
                 blobStream.on('finish', () => {
                     // Use the standardized public URL format
                     const publicUrl = `https://storage.googleapis.com/${bucketName}/${blob.name}`;
-                    res.status(200).json({ 
-                        message: 'Upload successful',
-                        url: publicUrl 
-                    });
+                    if (!res.headersSent) {
+                        return res.status(200).json({
+                            message: 'Upload successful',
+                            url: publicUrl
+                        });
+                    }
                 });
 
                 // Send the buffer to GCS
@@ -57,7 +61,10 @@ module.exports = () => {
 
             } catch (catchErr) {
                 console.error('Logic Error:', catchErr);
-                res.status(500).json({ error: 'Internal server error' });
+                if (!res.headersSent) {
+                    console.error('Logic Error:', catchErr);
+                    res.status(500).json({ error: 'Internal server error' });
+                };
             }
         });
     });

@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-// const knex = require('../db/knex'); // Ensure knex is imported
+const knex = require('../config/db');
 
 const refresh = async (req, res) => {
   const refreshToken = req.cookies.refreshToken;

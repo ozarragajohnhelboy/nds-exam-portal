@@ -5,6 +5,15 @@ module.exports = {
     migrations: { directory: './migrations' },
     seeds: { directory: './seeds' }
   },
+  test: {
+    client: 'postgresql',
+    connection: {
+      host: '127.0.0.1',
+      user: 'test_user',
+      password: 'test_password',
+      database: 'test_db'
+    }
+  },
 
   production: {
     client: 'pg',

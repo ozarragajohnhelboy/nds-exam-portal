@@ -14,7 +14,10 @@ const app = express();
 // Cloud Run injects PORT environment variable automatically
 const PORT = process.env.PORT || 8080;
 
-// 3. Health Check Route
+// 3. DATABASE INITIALIZATION
+const knex = require('./config/db');
+
+// 4. Health Check Route
 app.get('/api/health', async (req, res) => {
   const healthcheck = {
     status: 'UP',
@@ -40,17 +43,11 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
 
-// 4. VALIDATION
+// 5. VALIDATION
 // TODO: Create validation logic for KV migration
 
-// 5. DATABASE INITIALIZATION (Knex + Postgres)
-const knexConfigPath = path.join(__dirname, 'config', 'knexfile.js');
-const allConfigs = require(knexConfigPath);
-const knexConfig = allConfigs[process.env.NODE_ENV || 'development'];
-const knex = require('knex')(knexConfig);
 
-
-// 6. GLOBAL MIDDLEWARE ---
+// 6. GLOBA5 MIDDLEWARE ---
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());

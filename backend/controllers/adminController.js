@@ -1,5 +1,4 @@
-// Ensure knex is imported/required at the top of your file
-// const knex = require('../db/knex'); // Adjust path to your knex configuration
+const knex = require('../config/db');
 
 const softDeleteUser = async (req, res) => {
   const { id } = req.params;

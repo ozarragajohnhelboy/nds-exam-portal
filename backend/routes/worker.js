@@ -75,47 +75,57 @@ module.exports = (knex) => {
       * Now updates PostgreSQL so the candidate can poll the result.
       */
     router.post('/execute-preview', async (req, res) => {
-        // jobId is now passed from candidate.js
-        const { jobId, code, language, testCases } = req.body;
+        // 1. Hardened ID extraction
+        const rawId = req.body.jobId;
+        const jobId = (rawId && typeof rawId === 'object') ? (rawId.id || rawId.jobId) : rawId;
+
+        console.log(`[WORKER] Starting Preview for Job ID: ${jobId}`);
+
+        if (!jobId) {
+            return res.status(400).send('No valid Job ID found in payload');
+        }
 
         try {
-            console.log(`[WORKER] Executing Preview for Job: ${jobId}`);
+            const { code, language, testCases } = req.body;
 
-            // 1. Run the code in the sandbox
+            // 2. Run the sandbox
+            // IMPORTANT: Wrap this in a timeout or try/catch specifically
             const result = await processSubmission({
                 code,
                 language,
                 testCases: typeof testCases === 'string' ? JSON.parse(testCases) : testCases
             }, jobId);
 
-            // 2. UPDATE the job_executions table with the results
-            await knex('job_executions')
+            console.log(`[WORKER] Sandbox finished for ${jobId}. Updating DB...`);
+
+            // 3. Update DB
+            const rowsAffected = await knex('job_executions')
                 .where({ id: jobId })
                 .update({
                     status: 'COMPLETED',
-                    output: JSON.stringify(result), // Store the test case results
+                    output: JSON.stringify(result),
                     updated_at: knex.fn.now()
                 });
 
-            // Cloud Tasks expects a 200 to acknowledge success
-            res.status(200).send('Job Updated');
-        } catch (error) {
-            console.error(`[WORKER ERROR] Job ${jobId} failed:`, error);
-
-            // 3. Mark the job as FAILED in the DB so the frontend stops spinning
-            if (jobId) {
-                await knex('job_executions')
-                    .where({ id: jobId })
-                    .update({
-                        status: 'FAILED',
-                        error_message: error.message,
-                        updated_at: knex.fn.now()
-                    });
+            if (rowsAffected === 0) {
+                console.error(`[WORKER ERROR] No row found to update for ID: ${jobId}`);
             }
 
-            // Return 200 (or 204) because we've handled the error by recording it.
-            // Only return 500 if you want Cloud Tasks to try running the code again.
-            res.status(200).send('Recorded Failure');
+            res.status(200).send('Success');
+
+        } catch (error) {
+            console.error(`[WORKER CRITICAL ERROR] ${jobId}:`, error);
+
+            // fallback: ensure the DB reflects the failure so the frontend stops polling
+            await knex('job_executions')
+                .where({ id: jobId })
+                .update({
+                    status: 'FAILED',
+                    error_message: error.message,
+                    updated_at: knex.fn.now()
+                }).catch(e => console.error("Could not even update failure status:", e));
+
+            res.status(200).send('Handled Error');
         }
     });
 

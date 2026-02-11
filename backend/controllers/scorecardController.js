@@ -1,4 +1,4 @@
-const knex = require('../db/knex');
+const knex = require('../config/db');
 
 exports.submitScorecard = async (req, res) => {
     const { submission_id, ratings, comments } = req.body;

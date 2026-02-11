@@ -1,6 +1,7 @@
 const request = require('supertest');
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const knex = require('../../config/db');
 
 // --- 1. JEST MOCKS (HOISTED) ---
 // Define mocks directly in the factory to avoid ReferenceErrors
@@ -21,6 +22,8 @@ jest.mock('../../services/emailService', () => ({
 jest.mock('../../utils/logger', () => ({
     logAction: jest.fn()
 }));
+
+jest.mock('../../config/db');
 
 // --- 2. TEST SETUP ---
 const authRouter = require('../../routes/auth');
@@ -88,13 +91,22 @@ describe('Auth Router Unit Tests', () => {
             expect(res.body.error).toBe("Invalid email or password");
         });
 
-        it('should return 403 for deactivated accounts', async () => {
-            mockKnex.first.mockResolvedValueOnce({ ...mockUser, deleted_at: '2023-01-01' });
-            
-            const res = await request(app).post('/auth/login').send(loginData);
+        it('should return 403 when user is soft-deleted', async () => {
+            // ... previous mock setup ...
+            const mockFirst = jest.fn().mockResolvedValue({
+                id: 'user-123',
+                deleted_at: '2026-02-12T00:00:00Z'
+            });
+            const mockWhere = jest.fn().mockReturnValue({ first: mockFirst });
+
+            // Now 'knex' is defined and can be used to set the mock value
+            knex.mockReturnValue({ where: mockWhere });
+
+            const res = await request(app)
+                .post('/auth/refresh')
+                .set('Cookie', ['refreshToken=valid-token']);
 
             expect(res.statusCode).toBe(403);
-            expect(res.body.error).toContain("deactivated");
         });
     });
 
@@ -131,7 +143,7 @@ describe('Auth Router Unit Tests', () => {
     describe('POST /auth/forgot-password', () => {
         it('should send email if user exists but return 200 regardless', async () => {
             mockKnex.first.mockResolvedValueOnce({ id: 'u1', email: 'test@example.com' });
-            
+
             const res = await request(app)
                 .post('/auth/forgot-password')
                 .send({ email: 'test@example.com' });

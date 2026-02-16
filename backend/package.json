@@ -9,8 +9,9 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon --ignore '/tmp/*' index.js",
-    "migrate:latest": "knex migrate:latest",
-    "seed:run": "knex seed:run",
+    "migrate:latest": "npx knex migrate:latest --knexfile config/knexfile.js",
+    "seed:run": "npx knex seed:run --knexfile config/knexfile.js",
+    "user:create": "node scripts/create-user.js",
     "test": "jest",
     "test:watch": "jest --watchAll",
     "test:coverage": "jest --coverage --watchAll=false"

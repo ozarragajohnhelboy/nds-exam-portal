@@ -67,7 +67,7 @@ app.use(
         ],
         "worker-src": ["'self'", "blob:"],
         "style-src": ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com"],
-        "img-src": ["'self'", "data:", "https://storage.googleapis.com"], // Allow GCS
+        "img-src": ["'self'", "data:", "https://storage.googleapis.com", "http://localhost:5000", "http://127.0.0.1:5000"], // GCS + local uploads in dev
       },
     },
   })
@@ -100,10 +100,12 @@ app.use('/api/admin', adminRoutes(knex));
 app.use('/api/candidate', candidateRoutes(knex));
 app.use('/api/interviewer', interviewerRoutes(knex));
 app.use('/api/upload', imageUploadRoutes());
+app.use('/api/uploads', (req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+});
+app.use('/api/uploads', express.static(path.join(__dirname, 'uploads'))); // Local dev image uploads
 app.use('/api/worker', workerRoutes(knex));
-
-// NOTE: Static uploads via express.static are removed. 
-// Use Google Cloud Storage URLs in your frontend.
 
 // 9. ERROR HANDLING ---
 app.use((err, req, res, next) => {

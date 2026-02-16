@@ -1,4 +1,6 @@
 process.env.GCS_BUCKET_NAME = 'test-bucket';
+process.env.NODE_ENV = 'production';
+process.env.USE_LOCAL_UPLOAD = 'false';
 const request = require('supertest');
 const express = require('express');
 const { EventEmitter } = require('events');
@@ -26,14 +28,23 @@ jest.mock('@google-cloud/storage', () => {
   };
 });
 
-const uploadRoutes = require('../../routes/upload'); // Adjust path as needed
-
 describe('Upload Routes', () => {
   let app;
+  let uploadRoutes;
+
+  beforeAll(() => {
+    jest.resetModules();
+    uploadRoutes = require('../../routes/upload');
+  });
 
   beforeEach(() => {
     process.env.GCS_BUCKET_NAME = 'test-bucket';
+    process.env.NODE_ENV = 'production';
+    process.env.USE_LOCAL_UPLOAD = 'false';
     jest.clearAllMocks();
+    mockWriteStream.end = jest.fn().mockImplementation(() => {
+      mockWriteStream.emit('finish');
+    });
     app = express();
     app.use('/upload', uploadRoutes());
   });

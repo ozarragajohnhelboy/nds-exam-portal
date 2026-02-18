@@ -70,6 +70,21 @@ describe('Interviewer Router Unit Tests', () => {
   });
 
   describe('Exam Templates & Transactions', () => {
+    it('GET /candidates - should fetch all candidates ordered by name', async () => {
+      const mockCandidates = [
+        { id: 1, name: 'Alice Candidate', email: 'alice@example.com' },
+        { id: 2, name: 'Bob Candidate', email: 'bob@example.com' }
+      ];
+      mockKnex.orderBy.mockResolvedValueOnce(mockCandidates);
+      
+      const res = await request(app).get('/interviewer/candidates');
+      
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual(mockCandidates);
+      expect(mockKnex.where).toHaveBeenCalledWith('role', 'CANDIDATE');
+      expect(mockKnex.orderBy).toHaveBeenCalledWith('name', 'asc');
+    });
+
     it('POST /exams - should use a transaction to create exam and links', async () => {
       // Mock the ID returned by the first insert in the transaction
       mockKnex.returning.mockResolvedValueOnce([{ id: 500 }]);

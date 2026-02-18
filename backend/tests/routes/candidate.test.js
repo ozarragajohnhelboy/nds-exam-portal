@@ -116,4 +116,22 @@ describe('Candidate API Endpoints', () => {
       expect(res.body.jobId).toBe('job-uuid-789');
     });
   });
+
+  describe('GET /candidate/exams', () => {
+    it('should return assigned exams for the candidate', async () => {
+      const mockAssignments = [
+        { id: 'exam-1', title: 'Test Exam 1', durationMinutes: 60, status: 'NOT_STARTED' },
+        { id: 'exam-2', title: 'Test Exam 2', durationMinutes: 90, status: 'IN_PROGRESS' }
+      ];
+
+      mockKnex.select.mockResolvedValueOnce(mockAssignments);
+
+      const res = await request(app).get('/candidate/exams');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual(mockAssignments);
+      expect(mockKnex.join).toHaveBeenCalledWith('exams as e', 'ea.exam_id', 'e.id');
+      expect(mockKnex.where).toHaveBeenCalledWith('ea.candidate_id', 'user-uuid-123');
+    });
+  });
 });

@@ -94,4 +94,13 @@ describe('Upload Routes', () => {
     expect(response.status).toBe(400);
     expect(response.body.error).toContain('Multer Error: File too large');
   });
+
+  it('should return 400 if file field name is not "image"', async () => {
+    const response = await request(app)
+      .post('/upload/images')
+      .attach('wrongField', Buffer.from('fake-image-content'), 'test-image.png');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain('Unexpected field');
+  });
 });

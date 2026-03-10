@@ -103,9 +103,12 @@ module.exports = (knex) => {
         return res.status(400).json({ error: "All fields are required" });
       }
 
-      // 2. Check if user already exists
-      const existingUser = await knex('users').where({ email }).first();
-      if (existingUser) {
+      // 2. Check if user already exists (only among non-deleted users)
+      const existingActiveUser = await knex('users')
+        .where({ email })
+        .whereNull('deleted_at')
+        .first();
+      if (existingActiveUser) {
         return res.status(400).json({ error: "User with this email already exists" });
       }
 
@@ -113,7 +116,30 @@ module.exports = (knex) => {
       const saltRounds = 10;
       const hashedPassword = await bcrypt.hash(password, saltRounds);
 
-      // 4. Insert into Database
+      // 4. If there is a soft-deleted user with this email, "restore" it instead of inserting a new row
+      const existingAnyUser = await knex('users').where({ email }).first();
+      if (existingAnyUser && existingAnyUser.deleted_at) {
+        await knex('users')
+          .where({ id: existingAnyUser.id })
+          .update({
+            name,
+            password: hashedPassword,
+            role,
+            deleted_at: null,
+            updated_at: knex.fn.now()
+          });
+
+        const restoredUser = await knex('users')
+          .where({ id: existingAnyUser.id })
+          .first('id', 'name', 'email', 'role');
+
+        return res.status(200).json({
+          message: "User restored successfully",
+          user: restoredUser
+        });
+      }
+
+      // 5. Insert into Database as a brand new user
       const [newUser] = await knex('users')
         .insert({
           name,
@@ -146,15 +172,11 @@ module.exports = (knex) => {
         return res.status(400).json({ error: "You cannot delete your own admin account." });
       }
 
-      const updatedCount = await knex('users')
+      const deletedCount = await knex('users')
         .where({ id })
-        .whereNull('deleted_at')
-        .update({
-          deleted_at: knex.fn.now(),
-          updated_at: knex.fn.now()
-        });
+        .del();
 
-      if (updatedCount === 0) {
+      if (deletedCount === 0) {
         return res.status(404).json({ error: "User not found or already deleted." });
       }
 

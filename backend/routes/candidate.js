@@ -187,7 +187,72 @@ module.exports = (knex) => {
                     .where({ candidate_id: userId, exam_id: examId })
                     .update({ status: 'COMPLETED', updated_at: trx.fn.now() });
 
-                const finalScore = answers.filter(a => a.is_correct).length;
+                // 1. Load all questions for this exam into a lookup map (by question_id)
+                const questions = await trx('questions')
+                    .join('exam_questions', 'questions.id', 'exam_questions.question_id')
+                    .where('exam_questions.exam_id', examId)
+                    .select(
+                        'questions.id',
+                        'questions.type',
+                        'questions.options',
+                        'questions.correct_answer'
+                    );
+
+                const questionById = {};
+                questions.forEach(q => {
+                    questionById[q.id] = {
+                        type: q.type,
+                        options: q.options,
+                        correct_answer: q.correct_answer
+                    };
+                });
+
+                // 2. Recompute correctness per answer based on question metadata
+                const evaluatedAnswers = answers.map(rawAns => {
+                    const meta = questionById[rawAns.question_id] || {};
+                    const type = meta.type;
+                    const originalAnswer = rawAns.answer;
+
+                    let isCorrect = false;
+
+                    if (type === 'MULTIPLE_CHOICE' || type === 'MCQ') {
+                        const options = typeof meta.options === 'string'
+                            ? JSON.parse(meta.options || '[]')
+                            : (meta.options || []);
+
+                        const correctTexts = options
+                            .filter(opt => opt.is_correct)
+                            .map(opt => String(opt.text).trim());
+
+                        const submitted = Array.isArray(originalAnswer)
+                            ? originalAnswer.map(a => String(a).trim())
+                            : (originalAnswer ? [String(originalAnswer).trim()] : []);
+
+                        isCorrect =
+                            submitted.length === correctTexts.length &&
+                            submitted.every(val => correctTexts.includes(val));
+                    } else if (type === 'CODING') {
+                        // For coding questions we still rely on execution/worker results,
+                        // so we keep whatever flag the frontend passed (if any).
+                        isCorrect = !!rawAns.is_correct;
+                    } else {
+                        // IDENTIFICATION / short-answer: compare to correct_answer
+                        isCorrect =
+                            String(originalAnswer || '')
+                                .trim()
+                                .toLowerCase() === String(meta.correct_answer || '')
+                                .trim()
+                                .toLowerCase();
+                    }
+
+                    return {
+                        ...rawAns,
+                        is_correct: isCorrect
+                    };
+                });
+
+                const finalScore = evaluatedAnswers.filter(a => a.is_correct).length;
+
                 const [submission] = await trx('submissions').insert({
                     exam_id: examId,
                     candidate_id: userId,
@@ -197,8 +262,8 @@ module.exports = (knex) => {
                     created_at: trx.fn.now()
                 }).returning('id');
 
-                if (answers.length > 0) {
-                    const answerRecords = answers.map(ans => ({
+                if (evaluatedAnswers.length > 0) {
+                    const answerRecords = evaluatedAnswers.map(ans => ({
                         submission_id: submission.id,
                         question_id: ans.question_id,
                         submitted_code: Array.isArray(ans.answer) ? JSON.stringify(ans.answer) : ans.answer,
@@ -206,6 +271,7 @@ module.exports = (knex) => {
                         points_earned: ans.is_correct ? 1 : 0,
                         execution_stats: typeof ans.raw === 'object' ? JSON.stringify(ans.raw) : ans.raw
                     }));
+
                     await trx('submission_answers').insert(answerRecords);
                     await trx('job_executions')
                         .where({ candidate_id: userId })

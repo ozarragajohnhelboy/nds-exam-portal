@@ -15,22 +15,40 @@ const ReviewDetailsModal = ({ submissionId, onClose, onUpdate }) => {
         const fetchDetails = async () => {
             try {
                 const res = await api.get(`/interviewer/submissions/${submissionId}`);
-                setData(res.data);
-                if (res.data.interviewer_notes) setComments(res.data.interviewer_notes);
+                const payload = res.data;
+                setData(payload);
+                if (payload.interviewer_notes) setComments(payload.interviewer_notes);
 
-                if (res.data.manual_ratings) {
-                    const parsed = typeof res.data.manual_ratings === 'string'
-                        ? JSON.parse(res.data.manual_ratings)
-                        : res.data.manual_ratings;
+                // 1) If there are stored manual ratings, hydrate from that (backwards compatible)
+                if (payload.manual_ratings) {
+                    const parsed = typeof payload.manual_ratings === 'string'
+                        ? JSON.parse(payload.manual_ratings)
+                        : payload.manual_ratings;
                     
-                    // Logic to handle migration from old star/binary format to flat format
                     if (parsed.stars || parsed.binaryScores) {
                         const flattened = { ...parsed.stars, ...parsed.binaryScores };
                         setEvaluations(flattened);
                     } else {
                         setEvaluations(parsed);
                     }
+                    return;
                 }
+
+                // 2) Otherwise, default evaluations for non-CODING items
+                //    use the auto-check flag from submission_answers.is_correct
+                const autoEvaluations = {};
+                const answers = payload.submission_answers || [];
+                answers.forEach(ans => {
+                    if (ans.question_type !== 'CODING') {
+                        const isCorrect =
+                            ans.is_correct === true ||
+                            ans.is_correct === 1 ||
+                            ans.is_correct === '1' ||
+                            ans.is_correct === 'true';
+                        autoEvaluations[ans.question_id] = isCorrect ? 1 : 0;
+                    }
+                });
+                setEvaluations(autoEvaluations);
             } catch (err) {
                 console.error("Error fetching submission details:", err);
             } finally {
@@ -150,7 +168,10 @@ const ReviewDetailsModal = ({ submissionId, onClose, onUpdate }) => {
                         <div className="flex-1 overflow-y-auto p-10 text-white">
                             <div className="mb-8">
                                 <h3 className="text-2xl font-bold text-indigo-300 mb-2">{currentStep?.question_title}</h3>
-                                <div className="text-lg text-slate-300 leading-relaxed">{currentStep?.question_content}</div>
+                                <div
+                                    className="text-lg text-slate-300 leading-relaxed"
+                                    dangerouslySetInnerHTML={{ __html: currentStep?.question_content || '' }}
+                                />
                             </div>
                             <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">Submission</h4>
                             <pre className="p-6 bg-black/40 rounded-xl border border-slate-700 font-mono text-sm text-emerald-400 overflow-x-auto">

@@ -309,13 +309,70 @@ module.exports = (knex) => {
           'submission_answers.*',
           'questions.title as question_title',
           'questions.content as question_content',
-          'questions.type as question_type'
+          'questions.type as question_type',
+          'questions.options as question_options',
+          'questions.correct_answer as question_correct_answer'
         )
         .orderBy('submission_answers.id', 'asc');
 
+      // Recompute non-coding correctness from answer keys so review UI is always accurate.
+      const normalizedAnswers = answers.map((ans) => {
+        if (ans.question_type === 'CODING') {
+          return ans;
+        }
+
+        let recomputed = false;
+        const submittedRaw = ans.submitted_code;
+
+        if (ans.question_type === 'MULTIPLE_CHOICE' || ans.question_type === 'MCQ') {
+          const options = typeof ans.question_options === 'string'
+            ? JSON.parse(ans.question_options || '[]')
+            : (ans.question_options || []);
+
+          const correctTexts = options
+            .filter(opt => opt.is_correct)
+            .map(opt => String(opt.text).trim());
+
+          let submitted = [];
+          if (Array.isArray(submittedRaw)) {
+            submitted = submittedRaw.map(v => String(v).trim());
+          } else if (typeof submittedRaw === 'string') {
+            const trimmed = submittedRaw.trim();
+            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+              try {
+                const parsed = JSON.parse(trimmed);
+                submitted = Array.isArray(parsed)
+                  ? parsed.map(v => String(v).trim())
+                  : [String(parsed).trim()];
+              } catch {
+                submitted = trimmed ? [trimmed] : [];
+              }
+            } else {
+              submitted = trimmed ? [trimmed] : [];
+            }
+          } else if (submittedRaw !== null && submittedRaw !== undefined) {
+            submitted = [String(submittedRaw).trim()];
+          }
+
+          recomputed =
+            submitted.length === correctTexts.length &&
+            submitted.every(val => correctTexts.includes(val));
+        } else {
+          // IDENTIFICATION / short-answer
+          recomputed =
+            String(submittedRaw || '').trim().toLowerCase() ===
+            String(ans.question_correct_answer || '').trim().toLowerCase();
+        }
+
+        return {
+          ...ans,
+          is_correct: recomputed
+        };
+      });
+
       return res.json({
         ...details,
-        submission_answers: answers,
+        submission_answers: normalizedAnswers,
         is_active: is_active || { is_active: false }
       });
 

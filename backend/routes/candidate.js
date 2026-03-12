@@ -224,9 +224,26 @@ module.exports = (knex) => {
                             .filter(opt => opt.is_correct)
                             .map(opt => String(opt.text).trim());
 
-                        const submitted = Array.isArray(originalAnswer)
-                            ? originalAnswer.map(a => String(a).trim())
-                            : (originalAnswer ? [String(originalAnswer).trim()] : []);
+                        let submitted = [];
+                        if (Array.isArray(originalAnswer)) {
+                            submitted = originalAnswer.map(a => String(a).trim());
+                        } else if (typeof originalAnswer === 'string') {
+                            const trimmed = originalAnswer.trim();
+                            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                                try {
+                                    const parsed = JSON.parse(trimmed);
+                                    submitted = Array.isArray(parsed)
+                                        ? parsed.map(v => String(v).trim())
+                                        : [String(parsed).trim()];
+                                } catch {
+                                    submitted = trimmed ? [trimmed] : [];
+                                }
+                            } else {
+                                submitted = trimmed ? [trimmed] : [];
+                            }
+                        } else if (originalAnswer !== null && originalAnswer !== undefined) {
+                            submitted = [String(originalAnswer).trim()];
+                        }
 
                         isCorrect =
                             submitted.length === correctTexts.length &&

@@ -25,14 +25,11 @@ module.exports = (knex) => {
             const answers = await knex('submission_answers as sa')
                 .join('questions as q', 'sa.question_id', 'q.id')
                 .where('sa.submission_id', jobId)
-                .select('sa.*', 'q.test_cases', 'q.language as q_lang');
+                .select('sa.*', 'q.test_cases', 'q.language as q_lang', 'q.type as q_type');
 
-            let totalPassed = 0;
-
-            // 2. Process each coding answer
+            // 2. Process each CODING answer through the sandbox
             for (const ans of answers) {
-                // Only run sandbox for coding questions
-                if (ans.submitted_code && ans.test_cases) {
+                if (ans.q_type === 'CODING' && ans.submitted_code && ans.test_cases) {
                     const result = await processSubmission({
                         code: ans.submitted_code,
                         language: ans.q_lang || 'javascript',
@@ -40,24 +37,30 @@ module.exports = (knex) => {
                     }, jobId);
 
                     if (result.success) {
-                        totalPassed += result.passed;
-                        // Update specific answer stats
                         await knex('submission_answers')
                             .where({ id: ans.id })
                             .update({
                                 execution_stats: JSON.stringify(result.details),
-                                is_correct: result.passed === result.total
+                                is_correct: result.passed === result.total,
+                                points_earned: result.passed === result.total ? 1 : 0
                             });
                     }
                 }
             }
 
-            // 3. Finalize Submission Status
+            // 3. Recount ALL correct answers (coding + non-coding) for the final score
+            const allAnswers = await knex('submission_answers')
+                .where({ submission_id: jobId })
+                .select('is_correct');
+
+            const totalScore = allAnswers.filter(a => a.is_correct === true).length;
+
+            // 4. Finalize Submission Status
             await knex('submissions')
                 .where({ id: jobId })
                 .update({
                     status: 'COMPLETED',
-                    score: totalPassed, // Simplified logic: update as needed
+                    score: totalScore,
                     updated_at: knex.fn.now()
                 });
 

@@ -48,6 +48,7 @@ module.exports = (knex) => {
                 }
             }
 
+            
             // 3. Recount ALL correct answers (coding + non-coding) for the final score
             const allAnswers = await knex('submission_answers')
                 .where({ submission_id: jobId })

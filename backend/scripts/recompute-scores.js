@@ -35,6 +35,7 @@ async function recomputeForSubmission(submissionId) {
         .filter(opt => opt.is_correct)
         .map(opt => String(opt.text).trim());
 
+        
       let submitted = [];
       if (Array.isArray(originalAnswer)) {
         submitted = originalAnswer.map(a => String(a).trim());

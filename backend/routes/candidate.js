@@ -245,6 +245,7 @@ module.exports = (knex) => {
                             submitted = [String(originalAnswer).trim()];
                         }
 
+                        
                         isCorrect =
                             submitted.length === correctTexts.length &&
                             submitted.every(val => correctTexts.includes(val));

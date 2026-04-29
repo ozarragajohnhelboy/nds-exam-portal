@@ -3,6 +3,7 @@ const router = express.Router();
 const { authorize } = require('../middleware/authorize');
 const bcrypt = require('bcryptjs');
 const { transporter } = require('../services/emailService')
+const { recomputeScores, fixEscapedQuestionHtml } = require('../services/dataFixService');
 
 
 module.exports = (knex) => {
@@ -184,6 +185,25 @@ module.exports = (knex) => {
     } catch (error) {
       console.error('Delete User Error:', error.message);
       return res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
+  // --- 7. One-click Data Fixes for legacy records ---
+  router.post('/maintenance/run-data-fixes', authorize(['ADMIN']), async (req, res) => {
+    try {
+      const [htmlResult, scoreResult] = await Promise.all([
+        fixEscapedQuestionHtml(knex),
+        recomputeScores(knex)
+      ]);
+
+      return res.json({
+        message: "Data fixes completed successfully",
+        html: htmlResult,
+        scores: scoreResult
+      });
+    } catch (error) {
+      console.error('Maintenance Data Fix Error:', error.message);
+      return res.status(500).json({ error: "Failed to run data fixes" });
     }
   });
 

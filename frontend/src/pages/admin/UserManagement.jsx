@@ -7,6 +7,8 @@ const UserManagement = () => {
   const [users, setUsers] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [isFixingData, setIsFixingData] = useState(false);
+  const [fixResult, setFixResult] = useState('');
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -31,6 +33,26 @@ const UserManagement = () => {
     }
   };
 
+  const handleRunLegacyFixes = async () => {
+    if (!window.confirm("Run legacy data fixes now? This will recompute old scores and decode escaped HTML in questions.")) {
+      return;
+    }
+
+    setIsFixingData(true);
+    setFixResult('');
+    try {
+      const res = await api.post('/admin/maintenance/run-data-fixes');
+      const payload = res.data;
+      setFixResult(
+        `Done: HTML updated ${payload?.html?.updated || 0}, submissions scanned ${payload?.scores?.submissionsScanned || 0}.`
+      );
+    } catch (err) {
+      setFixResult(err.response?.data?.error || 'Failed to run data fixes.');
+    } finally {
+      setIsFixingData(false);
+    }
+  };
+
   useEffect(() => {
     fetchUsers();
   }, []);
@@ -42,6 +64,9 @@ const UserManagement = () => {
         <div>
           <h1 className="text-4xl font-black text-nds-navy uppercase tracking-tighter">User Management</h1>
           <p className="text-nds-steel font-bold uppercase text-[10px] tracking-[0.3em]">Authorized Administrator Access Only</p>
+          {fixResult && (
+            <p className="text-xs font-bold text-indigo-700 mt-2">{fixResult}</p>
+          )}
         </div>
         
         <div className="flex gap-8 items-center">
@@ -50,13 +75,24 @@ const UserManagement = () => {
             <p className="text-2xl font-black text-nds-navy leading-none">{users.filter(u => !u.deletedAt).length}</p>
           </div>
           
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            className="group flex items-center gap-3 bg-nds-navy text-white px-6 py-4 font-black uppercase text-xs tracking-[0.2em] shadow-lg hover:bg-nds-steel transition-all active:scale-95"
-          >
-            <UserPlus size={18} className="group-hover:rotate-12 transition-transform" />
-            Add New User
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={handleRunLegacyFixes}
+              disabled={isFixingData}
+              className="group flex items-center gap-3 bg-amber-600 text-white px-4 py-4 font-black uppercase text-[10px] tracking-[0.15em] shadow-lg hover:bg-amber-700 transition-all disabled:opacity-60"
+            >
+              {isFixingData ? <Loader2 size={16} className="animate-spin" /> : <ShieldAlert size={16} />}
+              {isFixingData ? 'Running Fixes...' : 'Run Legacy Data Fixes'}
+            </button>
+
+            <button 
+              onClick={() => setIsModalOpen(true)}
+              className="group flex items-center gap-3 bg-nds-navy text-white px-6 py-4 font-black uppercase text-xs tracking-[0.2em] shadow-lg hover:bg-nds-steel transition-all active:scale-95"
+            >
+              <UserPlus size={18} className="group-hover:rotate-12 transition-transform" />
+              Add New User
+            </button>
+          </div>
         </div>
       </div>
 
